@@ -35,12 +35,7 @@ jobs:
       DEMO_MODE: 'true'
     steps:
       - uses: actions/checkout@v5
-      # Something on GitHub's Intel machines sometimes holds a web port.
-      - name: Free the web ports
-        run: &free |
-          sudo ss -ltnp '( sport = :80 or sport = :443 )'
-          sudo fuser -k 80/tcp 443/tcp || true
-      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - run: bash scripts/start.sh
       - run: bash scripts/check-deploy.sh https://localhost
       - run: bash scripts/check-backup.sh
       - if: failure()
@@ -66,8 +61,6 @@ jobs:
           sudo systemctl start ssh
           ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
           chmod go-w ~ && ssh -o StrictHostKeyChecking=accept-new "$USER@localhost" true
-      - name: Free the web ports
-        run: *free
       - run: bash scripts/deploy.sh "$USER@localhost" localhost
       - name: Both ports are open above the rule that refuses the rest, and secrets stay private
         run: |

@@ -7,7 +7,7 @@ query() { docker compose exec -T db psql -U sitecord -d sitecord -Atc "$1"; }
 count() { query "SELECT (SELECT count(*) FROM users) || ' people, ' || (SELECT count(*) FROM houses) || ' houses, ' || (SELECT coalesce(md5(string_agg(md5(p::text), '' ORDER BY id)), '-') FROM photos p) || ' photos'"; }
 
 # The automatic first copy already holds the app's tables.
-docker compose exec -T backup sh -c 'pg_restore --list "$(ls -r /backups/sitecord-*.dump | tail -1)"' | grep -q 'TABLE DATA public users'
+docker compose exec -T backup sh -c 'pg_restore --list "$(ls -r /backups/sitecord-*.dump | tail -1)"' | grep 'TABLE DATA public users' > /dev/null
 
 before=$(count)
 echo "before: $before"

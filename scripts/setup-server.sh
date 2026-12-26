@@ -55,7 +55,7 @@ if [[ -n $(docker compose ps --quiet --status running backup) ]]; then
   docker compose exec -T backup sh /backup.sh now
 fi
 echo "Building and starting. The first time takes several minutes..."
-docker compose up --build --detach --wait --quiet-pull
+bash scripts/start.sh
 # These two read files from this folder, which may have changed.
 docker compose restart backup proxy
 docker compose up --detach --wait
