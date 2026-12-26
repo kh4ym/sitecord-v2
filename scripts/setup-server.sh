@@ -24,8 +24,18 @@ for port in 80 443; do
   iptables -C $rule 2> /dev/null || iptables -I $rule
 done
 
+# Settings already there are kept, above all the database password.
+touch .env && chmod 600 .env
+setting() { sed -n "s/^$1=//p" .env; }
+[[ -n $(setting POSTGRES_PASSWORD) ]] || echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+[[ -n $(setting DEMO_MODE) ]] || echo DEMO_MODE=false >> .env
+[[ -n $(setting SITE_ADDRESS) ]] || echo SITE_ADDRESS= >> .env
+sed -i "s/^SITE_ADDRESS=.*/SITE_ADDRESS=$site/" .env
+http=$(setting HTTP_PORT) https=$(setting HTTPS_PORT)
+http=${http:-80} https=${https:-443}
+
 # Another web server here would keep SiteCord from starting. Say which, rather than stopping it: it may be wanted.
-for port in 80 443; do
+for port in "$http" "$https"; do
   other=$(ss -Hltnp "sport = :$port" | grep -v docker-proxy || true)
   [[ -z $other ]] || { echo "Port $port is already used by another program on this server: $other" >&2; exit 1; }
 done
@@ -44,23 +54,17 @@ if [[ $site != localhost ]]; then
   [[ $there == "$here" ]] || { echo "$site points to ${there:-nothing yet}, but this server is $here. Fix that where you got the domain, wait a few minutes and run this again." >&2; exit 1; }
 fi
 
-if [[ ! -f .env ]]; then
-  (umask 077 && printf 'POSTGRES_PASSWORD=%s\nDEMO_MODE=false\nSITE_ADDRESS=%s\n' "$(openssl rand -hex 24)" "$site" > .env)
-else
-  sed -i "s/^SITE_ADDRESS=.*/SITE_ADDRESS=$site/" .env
-fi
-
 if [[ -n $(docker compose ps --quiet --status running backup) ]]; then
   echo "Saving a backup before updating..."
   docker compose exec -T backup sh /backup.sh now
 fi
 echo "Building and starting. The first time takes several minutes..."
-bash scripts/start.sh
+docker compose up --build --detach --wait --quiet-pull
 # These two read files from this folder, which may have changed.
 docker compose restart backup proxy
 docker compose up --detach --wait
 docker image prune --force > /dev/null
 
 # Asked through the front door, but from here, so this doesn't depend on the Oracle console rules.
-curl -fsS $([[ $site != localhost ]] || echo --insecure) --retry 20 --retry-delay 3 --retry-all-errors --max-time 10 --resolve "$site:443:127.0.0.1" "https://$site/api/health" > /dev/null
+curl -fsS $([[ $site != localhost ]] || echo --insecure) --retry 20 --retry-delay 3 --retry-all-errors --max-time 10 --resolve "$site:$https:127.0.0.1" "https://$site:$https/api/health" > /dev/null
 echo "SiteCord is running at https://$site"

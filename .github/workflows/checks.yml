@@ -33,10 +33,13 @@ jobs:
     env:
       POSTGRES_PASSWORD: checksonly
       DEMO_MODE: 'true'
+      # GitHub's machines sometimes run a proxy of their own on 443.
+      HTTP_PORT: 8080
+      HTTPS_PORT: 8443
     steps:
       - uses: actions/checkout@v5
-      - run: bash scripts/start.sh
-      - run: bash scripts/check-deploy.sh https://localhost
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - run: bash scripts/check-deploy.sh https://localhost:8443
       - run: bash scripts/check-backup.sh
       - if: failure()
         run: docker compose logs
@@ -60,6 +63,7 @@ jobs:
           printf '%s\n' '*filter' ':INPUT ACCEPT [0:0]' '-A INPUT -p tcp -m state --state NEW -m tcp --dport 22 -j ACCEPT' '-A INPUT -j REJECT --reject-with icmp-host-prohibited' '-A FORWARD -j REJECT --reject-with icmp-host-prohibited' COMMIT | sudo tee /etc/iptables/rules.v4
           sudo systemctl start ssh
           ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          mkdir ~/sitecord && printf 'HTTP_PORT=8080\nHTTPS_PORT=8443\n' > ~/sitecord/.env # GitHub's own proxy may hold 443
           chmod go-w ~ && ssh -o StrictHostKeyChecking=accept-new "$USER@localhost" true
       - run: bash scripts/deploy.sh "$USER@localhost" localhost
       - name: Both ports are open above the rule that refuses the rest, and secrets stay private
@@ -67,14 +71,14 @@ jobs:
           cat /etc/iptables/rules.v4
           [[ $(grep -n 'dport 443' /etc/iptables/rules.v4 | cut -d: -f1) -lt $(grep -n 'INPUT -j REJECT' /etc/iptables/rules.v4 | cut -d: -f1) ]]
           [[ $(sudo stat -c %a ~/sitecord/.env) == 600 ]]
-          curl -fsSk -H 'Content-Type: application/json' -d '{"name":"Stays","email":"stays@example.test","password":"long enough words"}' https://localhost/api/auth/register
+          curl -fsSk -H 'Content-Type: application/json' -d '{"name":"Stays","email":"stays@example.test","password":"long enough words"}' https://localhost:8443/api/auth/register
       - name: Updating keeps the data
         run: |
           before=$(sudo md5sum ~/sitecord/.env)
           bash scripts/deploy.sh
           [[ $(sudo md5sum ~/sitecord/.env) == "$before" ]]
           [[ $(grep -c 'dport 443' /etc/iptables/rules.v4) == 1 ]]
-          curl -fsSk -H 'Content-Type: application/json' -d '{"email":"stays@example.test","password":"long enough words"}' https://localhost/api/auth/login
+          curl -fsSk -H 'Content-Type: application/json' -d '{"email":"stays@example.test","password":"long enough words"}' https://localhost:8443/api/auth/login
           bash scripts/fetch-backup.sh copies && ls -l copies
       - if: failure()
         run: cd ~/sitecord && sudo docker compose ps -a && sudo docker compose logs --tail 50
