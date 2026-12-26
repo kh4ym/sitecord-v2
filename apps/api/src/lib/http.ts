@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express'
+import type { Request, RequestHandler } from 'express'
 import type { z } from 'zod'
 import { config } from '../config.ts'
 import { HttpError, forbidden } from './errors.ts'
@@ -21,13 +21,13 @@ export const checkOrigin: RequestHandler = (req, _res, next) => {
   throw forbidden('This request came from another site')
 }
 
-/** A simple per-IP limit, held in memory: enough for one server. */
-export function rateLimit(max: number, windowMs: number): RequestHandler {
+/** A simple limit held in memory, enough for one server. Counts per address unless given something else to count by. */
+export function rateLimit(max: number, windowMs: number, by: (req: Request) => string = (req) => req.ip ?? ''): RequestHandler {
   const hits = new Map<string, { n: number; until: number }>()
   return (req, res, next) => {
     const now = Date.now()
     if (hits.size > 10_000) for (const [k, v] of hits) if (v.until < now) hits.delete(k)
-    const key = req.ip ?? ''
+    const key = by(req)
     let entry = hits.get(key)
     if (!entry || entry.until < now) hits.set(key, (entry = { n: 0, until: now + windowMs }))
     if (++entry.n > max) {

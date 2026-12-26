@@ -37,5 +37,6 @@ jobs:
       - uses: actions/checkout@v5
       - run: docker compose up --build --detach --wait --wait-timeout 180
       - run: bash scripts/check-deploy.sh https://localhost
+      - run: bash scripts/check-backup.sh
       - if: failure()
         run: docker compose logs

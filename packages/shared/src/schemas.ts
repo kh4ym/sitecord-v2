@@ -17,6 +17,8 @@ export type RegisterInput = z.input<typeof registerSchema>
 export const loginSchema = z.object({ email, password: z.string().min(1, 'Enter your password').max(200) })
 export type LoginInput = z.input<typeof loginSchema>
 
+export const passwordSchema = z.object({ current: z.string().min(1, 'Enter your password').max(200), next: z.string().min(8, 'Use at least 8 characters').max(200) })
+
 const houseFields = {
   name: z.string().trim().max(80, 'Use 80 characters or fewer'),
   area: z.string().trim().max(120, 'Use 120 characters or fewer'),

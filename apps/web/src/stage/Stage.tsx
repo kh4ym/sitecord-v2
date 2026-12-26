@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { getLang, subscribeLang } from '../lib/lang.ts'
 import { getTheme, subscribeTheme } from '../lib/theme.ts'
 import { House } from './House.tsx'
-import { damp, live } from './live.ts'
+import { beCalm, damp, live } from './live.ts'
 import { Occlusion } from './occlusion.ts'
 import { Hats, Materials, Phone } from './Props.tsx'
 import { silk, silkPlane } from './silk.ts'
@@ -98,7 +98,7 @@ function At({ place, children }: { place: Place; children: ReactNode }) {
 }
 
 function Director() {
-  const { gl, scene, camera, size, invalidate, setDpr } = useThree()
+  const { gl, scene, camera, size, invalidate, setDpr, setFrameloop } = useThree()
   const key = useRef<THREE.DirectionalLight>(null)
   const rim = useRef<THREE.DirectionalLight>(null)
   const floor = useRef<THREE.ShadowMaterial>(null)
@@ -154,8 +154,14 @@ function Director() {
 
     // Drop the resolution if this device can't keep up.
     const p = pace.current
-    if (!live.still && dt < 0.25 && ++p.frames > 0 && (p.time += dt) > 2.5) {
-      if (p.frames / p.time < 40 && p.dpr > 0.9) setDpr((p.dpr = Math.max(0.85, p.dpr * 0.8)))
+    // If the lowest resolution is still a slideshow, stop the motion instead. A single long gap is a hidden tab, not a slow one.
+    if (!live.still && dt < 1 && ++p.frames > 0 && (p.time += dt) > 1.2) {
+      const fps = p.frames / p.time
+      if (fps < 40 && p.dpr > 0.9) setDpr((p.dpr = fps < 20 ? 0.85 : Math.max(0.85, p.dpr * 0.8)))
+      else if (fps < 20) {
+        beCalm()
+        setFrameloop('demand')
+      }
       p.frames = p.time = 0
     }
 

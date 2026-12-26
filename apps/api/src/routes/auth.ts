@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { loginSchema, registerSchema, type User } from '@sitecord/shared'
+import { loginSchema, passwordSchema, registerSchema, type User } from '@sitecord/shared'
 import { z } from 'zod'
 import { hashPassword, verifyPassword } from '../auth/password.ts'
 import { currentUser, endSession, startSession } from '../auth/sessions.ts'
@@ -43,7 +43,10 @@ authRoutes.post('/register', limit, async (req, res) => {
   res.status(201).json(user)
 })
 
-authRoutes.post('/login', limit, async (req, res) => {
+// Guessing one person's password from many addresses is slowed down too.
+const perAccount = rateLimit(20, 15 * 60_000, (req) => String(req.body?.email ?? '').trim().toLowerCase().slice(0, 200))
+
+authRoutes.post('/login', limit, perAccount, async (req, res) => {
   const input = parse(loginSchema, req.body)
   const [found] = await db.q('SELECT id, name, email, language, password_hash FROM users WHERE email = $1', [input.email])
   // Unknown emails take as long as wrong passwords, so timing doesn't reveal who has an account.
@@ -79,6 +82,21 @@ authRoutes.get('/me', (req, res) => {
 authRoutes.patch('/me', async (req, res) => {
   const { language } = parse(z.object({ language: z.enum(['en', 'ur']) }), req.body)
   await db.q('UPDATE users SET language = $2 WHERE id = $1', [currentUser(req).id, language])
+  res.status(204).end()
+})
+
+/** A new password signs out every other device, in case someone else knew the old one. */
+authRoutes.post('/password', limit, async (req, res) => {
+  const user = currentUser(req)
+  const input = parse(passwordSchema, req.body)
+  const [found] = await db.q('SELECT password_hash FROM users WHERE id = $1', [user.id])
+  if (!(await verifyPassword(input.current, found!.password_hash))) throw new HttpError(400, 'VALIDATION', 'Check the highlighted fields', { current: 'That is not your current password' })
+  const passwordHash = await hashPassword(input.next)
+  const ended = await db.tx(async (q) => {
+    await q('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, passwordHash])
+    return q<{ token_hash: string }>('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING token_hash', [user.id, req.sessionHash])
+  })
+  for (const s of ended) disconnect(s.token_hash)
   res.status(204).end()
 })
 

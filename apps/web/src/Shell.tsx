@@ -38,7 +38,7 @@ export function AppNav({ middle }: { middle?: ReactNode }) {
 
 /** Words on the left with the 3D scene to their right, or above them on narrow screens. */
 export function Column({ children, wide, tight }: { children: ReactNode; wide?: boolean; tight?: boolean }) {
-  return <main className={cn(tight ? 'pt-[42svh]' : 'pt-[48svh]', 'px-4 pb-32 sm:px-8 lg:flex lg:min-h-svh lg:flex-col lg:justify-center lg:pt-28 lg:pb-16', wide ? 'lg:max-w-[46vw] lg:ps-[max(2.5rem,calc(50vw-36rem))]' : 'lg:ms-[max(13rem,calc(50vw-24rem))] lg:w-[min(27rem,36vw)] lg:px-0')}>{children}</main>
+  return <main id="page" className={cn(tight ? 'pt-[42svh]' : 'pt-[48svh]', 'px-4 pb-32 sm:px-8 lg:flex lg:min-h-svh lg:flex-col lg:justify-center lg:pt-28 lg:pb-16', wide ? 'lg:max-w-[46vw] lg:ps-[max(2.5rem,calc(50vw-36rem))]' : 'lg:ms-[max(13rem,calc(50vw-24rem))] lg:w-[min(27rem,36vw)] lg:px-0')}>{children}</main>
 }
 
 export const useCurrentHouse = () => useOutletContext<House>()

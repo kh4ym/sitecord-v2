@@ -360,6 +360,12 @@ export const UR = {
   'Owner, lives in Dubai': 'مالک، دبئی میں رہائش',
   'Family, lives nearby': 'رشتہ دار، قریب رہائش',
 
+  'Change password': 'پاس ورڈ بدلیں',
+  'Current password': 'موجودہ پاس ورڈ',
+  'New password': 'نیا پاس ورڈ',
+  'Your other devices will be signed out.': 'آپ کے باقی فون اور کمپیوٹر سائن آؤٹ ہو جائیں گے۔',
+  'Password changed. Your other devices are signed out.': 'پاس ورڈ بدل گیا۔ باقی فون اور کمپیوٹر سائن آؤٹ ہو گئے۔',
+
   // Website
   Sections: 'حصے',
   'The house': 'گھر',
@@ -495,6 +501,9 @@ export const UR = {
   'That email already has an account': 'اس ای میل کا اکاؤنٹ پہلے سے موجود ہے',
   'Already registered. Sign in instead.': 'یہ پہلے سے رجسٹر ہے۔ سائن اِن کریں۔',
   'That email and password don’t match': 'ای میل یا پاس ورڈ درست نہیں',
+  'That is not your current password': 'یہ آپ کا موجودہ پاس ورڈ نہیں',
+  'This house has reached its limit of 5,000 photos': 'اس گھر میں 5,000 تصویروں کی حد پوری ہو گئی',
+  'Skip to the page': 'سیدھا صفحے پر جائیں',
   'Sign in to continue': 'جاری رکھنے کے لیے سائن اِن کریں',
   "Your role doesn't allow that": 'آپ کو اس کی اجازت نہیں',
   'Not found': 'نہیں ملا',

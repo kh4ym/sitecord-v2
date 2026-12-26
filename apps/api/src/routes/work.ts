@@ -1,4 +1,4 @@
-import express, { Router } from 'express'
+import express, { Router, type RequestHandler } from 'express'
 import { can, checkSchema, stageKeys, taskSchema, updateSchema, type Msg, type Task, type Text, type Update, type Work } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
@@ -140,12 +140,21 @@ workRoutes.delete('/tasks/:taskId', async (req, res) => {
   res.status(204).end()
 })
 
-workRoutes.post('/photos', rateLimit(200, 60 * 60_000), express.raw({ type: () => true, limit: '1500kb' }), async (req, res) => {
+const MAX_PHOTOS = 5000 // about 2 GB at most for one house
+
+// Who is asking is settled before the photo itself is read.
+const signedIn: RequestHandler = (req, _res, next) => {
+  currentUser(req)
+  next()
+}
+workRoutes.post('/photos', signedIn, rateLimit(200, 60 * 60_000), express.raw({ type: () => true, limit: '1500kb' }), async (req, res) => {
   const user = currentUser(req)
   const h = await houseFor(req, 'ask')
   const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
   const mime = imageType(bytes)
   if (!mime) throw new HttpError(400, 'VALIDATION', 'That file is not a photo')
+  const [{ n }] = (await db.q('SELECT count(*)::int AS n FROM photos WHERE house_id = $1', [h.id])) as [{ n: number }]
+  if (n >= MAX_PHOTOS) throw conflict('This house has reached its limit of 5,000 photos')
   const [p] = await db.q('INSERT INTO photos (house_id, uploaded_by, mime, bytes) VALUES ($1, $2, $3, $4) RETURNING id', [h.id, user.id, mime, bytes])
   res.status(201).json({ id: p!.id })
 })

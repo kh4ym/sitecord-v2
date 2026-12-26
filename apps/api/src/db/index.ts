@@ -16,7 +16,7 @@ interface Database {
 }
 
 function openServer(url: string): Database {
-  const pool = new pg.Pool({ connectionString: url, max: 10 })
+  const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, statement_timeout: 20_000 })
   pool.on('error', (err) => console.error('database pool:', err.message))
   let listener: pg.Client | null = null
   let closing = false

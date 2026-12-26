@@ -2,6 +2,9 @@
 	# Live updates must not be held back for compression.
 	@compressible not path /api/stream
 	encode @compressible zstd gzip
+	request_body {
+		max_size 2MB
+	}
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:4000 {
 		flush_interval -1

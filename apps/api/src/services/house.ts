@@ -56,8 +56,9 @@ export async function happened(q: Query, e: Happened): Promise<void> {
   const members = await membersOf(q, e.houseId)
   if (e.tell) {
     const { who } = e.tell
-    const people = typeof who === 'string' ? members.filter((m) => rolesWith(who).includes(m.role)).map((m) => m.id) : who
-    await notify(q, people.filter((id) => id !== e.actorId), { houseId: e.houseId, title: e.tell.title, body: e.tell.body, link: `/h/${e.houseId}${e.tell.link}` })
+    // Only people still on the house hear about it, and only those who may see money hear about money.
+    const people = members.filter((m) => m.id !== e.actorId && (typeof who === 'string' ? rolesWith(who).includes(m.role) : who.includes(m.id)) && (!e.money || can(m.role, 'viewMoney')))
+    await notify(q, people.map((m) => m.id), { houseId: e.houseId, title: e.tell.title, body: e.tell.body, link: `/h/${e.houseId}${e.tell.link}` })
   }
   await publish(q, members.map((m) => m.id), { type: 'house.changed', houseId: e.houseId })
 }

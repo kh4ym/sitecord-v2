@@ -1,12 +1,17 @@
-import { Bell, Check, Download, HardHat, LogOut } from 'lucide-react'
-import { useState } from 'react'
+import { Bell, Check, Download, HardHat, KeyRound, LogOut } from 'lucide-react'
+import { passwordSchema } from '@sitecord/shared'
+import { useMutation } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { api, type ApiError } from '../lib/api.ts'
+import { problemsIn } from '../lib/check.ts'
+import { initials } from '../lib/format.ts'
 import { getLang, setLang, t } from '../lib/lang.ts'
 import { appleNotInstalled, turnOff, turnOn, useAlerts, useInstallOffer } from '../lib/push.ts'
 import { useMe, useSignOut } from '../lib/queries.ts'
 import { toggleTheme, useTheme } from '../lib/theme.ts'
 import { useOutbox } from '../lib/outbox.ts'
-import { Avatar, Button } from './basics.tsx'
+import { Avatar, Button, Field } from './basics.tsx'
 import { Choice, Problem } from './controls.tsx'
 import { Panel } from './Panel.tsx'
 
@@ -17,7 +22,7 @@ export function AccountButton() {
   if (!me) return null
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={t('Your account')} title={t('Your account')} className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-sunken">
+      <button type="button" onClick={() => setOpen(true)} aria-label={`${t('Your account')} ${initials(me.name)}`} title={t('Your account')} className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-sunken">
         <Avatar name={me.name} className="size-9" />
       </button>
       <Panel open={open} onClose={() => setOpen(false)} title={t('Your account')}>
@@ -44,6 +49,7 @@ function Account({ close }: { close: () => void }) {
       <Choice label={t('Look')} value={theme} onChange={toggleTheme} options={[{ value: 'light', label: t('Light') }, { value: 'dark', label: t('Dark') }]} />
       <Alerts />
       <Install />
+      <Password email={me?.email ?? ''} />
       <Link to="/inspector" onClick={close} className="flex min-h-12 items-center gap-3 font-bold text-accent-text">
         <HardHat size={20} aria-hidden /> {t('List yourself as an inspector')}
       </Link>
@@ -53,6 +59,47 @@ function Account({ close }: { close: () => void }) {
         <LogOut size={18} aria-hidden className="rtl:-scale-x-100" /> {t('Sign out')}
       </Button>
     </div>
+  )
+}
+
+function Password({ email }: { email: string }) {
+  const [open, setOpen] = useState(false)
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  const change = useMutation<unknown, ApiError, unknown>({ mutationFn: (body) => api('/auth/password', { body }), onSuccess: () => setOpen(false) })
+  const errors = { ...change.error?.fields, ...problems }
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const { current, next } = Object.fromEntries(new FormData(e.currentTarget))
+    const found = problemsIn(passwordSchema, { current, next })
+    setProblems(found ?? {})
+    if (!found) change.mutate({ current, next })
+  }
+  if (!open)
+    return (
+      <div>
+        <button type="button" onClick={() => (change.reset(), setProblems({}), setOpen(true))} className="flex min-h-12 items-center gap-3 font-bold text-accent-text">
+          <KeyRound size={20} aria-hidden /> {t('Change password')}
+        </button>
+        <p role="status" className="text-ink-2">
+          {change.isSuccess && t('Password changed. Your other devices are signed out.')}
+        </p>
+      </div>
+    )
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <h3 className="text-sm font-bold">{t('Change password')}</h3>
+      <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
+      <Field label={t('Current password')} name="current" type="password" autoComplete="current-password" autoFocus error={errors.current} />
+      <Field label={t('New password')} name="next" type="password" autoComplete="new-password" hint={t('At least 8 characters')} error={errors.next} />
+      <p className="text-ink-2">{t('Your other devices will be signed out.')}</p>
+      {change.error && !Object.keys(errors).length && <Problem>{change.error.message}</Problem>}
+      <Button type="submit" busy={change.isPending}>
+        {t('Change password')}
+      </Button>
+      <Button variant="quiet" onClick={() => setOpen(false)}>
+        {t('Cancel')}
+      </Button>
+    </form>
   )
 }
 

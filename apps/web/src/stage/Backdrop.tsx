@@ -1,6 +1,8 @@
 import { Component, Suspense, lazy, type ReactNode } from 'react'
 
-const Stage = lazy(() => import('./Stage.tsx'))
+// The words come first: the 3D scene starts loading once the page has settled.
+const settled = new Promise<void>((ok) => ('requestIdleCallback' in window ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 300)))
+const Stage = lazy(() => settled.then(() => import('./Stage.tsx')))
 const supported = (() => {
   try {
     const gl = document.createElement('canvas').getContext('webgl2')

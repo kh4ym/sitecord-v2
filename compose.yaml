@@ -1,8 +1,13 @@
 # The whole app on one server: Caddy (HTTPS) -> SiteCord -> PostgreSQL.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: '3' }
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logs
     environment:
       POSTGRES_DB: sitecord
       POSTGRES_USER: sitecord
@@ -17,6 +22,12 @@ services:
   app:
     build: .
     restart: unless-stopped
+    logging: *logs
+    # The app never writes to its own disk or needs special rights.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     init: true
     depends_on:
       db: { condition: service_healthy }
@@ -26,9 +37,37 @@ services:
       DEMO_MODE: ${DEMO_MODE:-false}
       PUBLIC_ORIGIN: https://${SITE_ADDRESS:-localhost}
 
+  # A full copy every day in ./backups: everything people entered, photos included.
+  # Restore one with: bash scripts/restore.sh
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    init: true
+    logging: *logs
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: sitecord
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: sitecord
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    entrypoint: ['sh', '/backup.sh']
+    # Unhealthy when the newest copy is more than 26 hours old.
+    healthcheck:
+      test: find /backups -name 'sitecord-*.dump' -mmin -1560 | grep -q .
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+      start_interval: 2s
+
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logs
     depends_on:
       app: { condition: service_healthy }
     ports: ['80:80', '443:443']

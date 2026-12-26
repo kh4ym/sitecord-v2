@@ -23,6 +23,7 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
+  "form-action 'self'",
 ].join('; ')
 
 export function createApp() {
@@ -33,11 +34,18 @@ export function createApp() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+    res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()')
     if (config.production) res.setHeader('Content-Security-Policy', CSP)
     next()
   })
 
   const api = express.Router()
+  // Private by default: nothing from the API is kept by browsers or proxies. Photos opt out, for this browser only.
+  api.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store')
+    next()
+  })
   api.get('/health', async (_req, res) => {
     await db.q('SELECT 1').then(
       () => res.json({ ok: true }),

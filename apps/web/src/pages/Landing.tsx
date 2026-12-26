@@ -90,7 +90,7 @@ export function Landing() {
         </ul>
       </nav>
 
-      <main>
+      <main id="page">
         {section(
           0,
           <>

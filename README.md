@@ -68,10 +68,28 @@ docker compose up --build --detach --wait
 ```
 
 That runs PostgreSQL, SiteCord and Caddy, which gets and renews the HTTPS certificate. Data lives in the `db` volume.
-Back it up with:
+
+### Backups
+
+The `backup` container saves a full copy every day in `./backups`, photos included. It keeps the last 7 days and one for each of
+the last 4 weeks, and shows as unhealthy in `docker compose ps` when the newest copy is more than 26 hours old.
 
 ```bash
-docker compose exec -T db pg_dump -U sitecord sitecord > backup.sql
+docker compose exec backup sh /backup.sh now   # make a copy now
+bash scripts/restore.sh                        # list the copies
+bash scripts/restore.sh sitecord-....dump      # put one back
+```
+
+Restoring loads the copy next to the live data and swaps it in only if all of it loads, after saving what was live before.
+**These copies are on the same server.** Copy the folder somewhere else regularly too, or losing the server loses both.
+The files hold everyone's data, so keep them private.
+
+### Someone forgot their password
+
+There is no email sending, so there is no reset link. After checking who is asking, give them a temporary password:
+
+```bash
+docker compose exec app node apps/api/src/reset-password.ts person@example.com
 ```
 
 ## What people do
@@ -94,4 +112,5 @@ The building steps are reminders in plain words, not engineering advice.
 - [x] 3. Updates with photos, building steps, inspector checks
 - [x] 4. Costs with receipts and approval, requests, invites, inspector list
 - [x] 5. Working without a signal, Urdu, alerts while the app is closed
-- [ ] 6. Final security, accessibility and slow-phone testing, backups, deployment
+- [x] 6. Security, accessibility and slow-phone testing, backups
+- [ ] 7. Deployment

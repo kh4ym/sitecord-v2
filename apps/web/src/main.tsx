@@ -7,8 +7,9 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { restore } from './lib/keep.ts'
-import { choseLang, getLang, setLang, useLang } from './lib/lang.ts'
+import { choseLang, getLang, setLang, t, useLang } from './lib/lang.ts'
 import { api } from './lib/api.ts'
+import { focusHeading, usePageFocus } from './lib/focus.ts'
 import { openOutbox } from './lib/outbox.ts'
 import { resumeAlerts, startWorker } from './lib/push.ts'
 import { useLiveUpdates } from './lib/live.ts'
@@ -27,7 +28,7 @@ import { NewHouse } from './pages/NewHouse.tsx'
 import { SignIn } from './pages/SignIn.tsx'
 import { HouseShell, NotFound } from './Shell.tsx'
 import { Backdrop } from './stage/Backdrop.tsx'
-import { LoadError } from './ui/basics.tsx'
+import { LoadError, pill } from './ui/basics.tsx'
 import { OfflineNote } from './ui/Pending.tsx'
 import { Toasts } from './ui/Toasts.tsx'
 
@@ -36,6 +37,7 @@ function App() {
   const location = useLocation()
   useLiveUpdates(me?.id)
   const id = me?.id
+  usePageFocus(id)
   useEffect(() => {
     openOutbox(id, queryClient)
     if (id) resumeAlerts(id)
@@ -105,6 +107,16 @@ function InLanguage() {
   useEffect(() => startWorker(navigate), [])
   return (
     <div key={lang} className="contents">
+      <a
+        href="#page"
+        onClick={(e) => {
+          e.preventDefault()
+          focusHeading()
+        }}
+        className={pill('dark', 'fixed! start-4 top-4 z-50 -translate-y-28 focus:translate-y-0')}
+      >
+        {t('Skip to the page')}
+      </a>
       <App />
       <OfflineNote />
       <Toasts />

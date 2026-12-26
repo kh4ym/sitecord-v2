@@ -29,6 +29,8 @@ export function subscribe(userId: string, sessionHash: string, res: Response): v
   const client = { res, sessionHash }
   const mine = clients.get(userId) ?? new Set()
   clients.set(userId, mine.add(client))
+  // More tabs than anyone uses: let the oldest go, so connections can't pile up.
+  if (mine.size > 20) mine.values().next().value!.res.end()
   res.on('close', () => {
     mine.delete(client)
     if (!mine.size && clients.get(userId) === mine) clients.delete(userId)
