@@ -1,12 +1,7 @@
 {$SITE_ADDRESS} {
-	encode {
-		zstd
-		gzip
-		# Live updates must not be held back for compression.
-		match {
-			not header Content-Type text/event-stream*
-		}
-	}
+	# Live updates must not be held back for compression.
+	@compressible not path /api/stream
+	encode @compressible zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:4000 {
 		flush_interval -1

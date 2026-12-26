@@ -36,6 +36,11 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificates:/data
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:2019/config/ >/dev/null
+      interval: 5s
+      timeout: 3s
+      retries: 6
 
 volumes:
   db:

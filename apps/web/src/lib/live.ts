@@ -52,9 +52,18 @@ export function useLiveUpdates(userId: string | undefined) {
       }
     }
     connect()
-    return () => {
+    // Free the connection as soon as the page is left; reopen if the Back button restores it.
+    const leave = () => {
       clearTimeout(retry)
       source.close()
+    }
+    const restore = (e: PageTransitionEvent) => e.persisted && connect()
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', restore)
+    return () => {
+      leave()
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', restore)
     }
   }, [userId, client])
 }

@@ -6,10 +6,10 @@ dir=$(mktemp -d)
 trap 'kill ${stream:-} 2>/dev/null || true; rm -rf "$dir"' EXIT
 get() { curl -ksSf --max-time 10 "$@"; }
 
-get --retry 10 --retry-delay 1 --retry-all-errors "$url/api/health" | grep -q '"ok":true'
-get "$url/" | grep -q '<title>SiteCord</title>'
-get -c "$dir/a" -X POST "$url/api/auth/demo/owner" | grep -q Ayesha
-get -b "$dir/a" "$url/api/houses" | grep -q 'DHA Phase 6'
+get --retry 10 --retry-delay 1 --retry-all-errors "$url/api/health" | grep '"ok":true' > /dev/null
+get "$url/" | grep '<title>SiteCord</title>' > /dev/null
+get -c "$dir/a" -X POST "$url/api/auth/demo/owner" | grep Ayesha > /dev/null
+get -b "$dir/a" "$url/api/houses" | grep 'DHA Phase 6' > /dev/null
 
 curl -ksSN --max-time 20 -b "$dir/a" "$url/api/stream" > "$dir/live" & stream=$!
 for _ in $(seq 50); do grep -q 'event: ready' "$dir/live" && break; sleep 0.1; done
