@@ -2,6 +2,7 @@ import { can, type House } from '@sitecord/shared'
 import { Box, ChevronsUpDown, House as HomeIcon, Inbox, LogOut, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router'
+import { ApiError } from './lib/api.ts'
 import { useHouse, useMe, useSignOut } from './lib/queries.ts'
 import { Avatar, LoadError, Skeleton, cn, pill } from './ui/basics.tsx'
 import { NavPill, ThemeButton } from './ui/Nav.tsx'
@@ -17,7 +18,7 @@ function placesFor(house: House): Place[] {
   return [
     { to: '', label: 'Home', icon: HomeIcon },
     { to: 'build', label: 'Build', icon: Box },
-    ...(can(house.role, 'viewMoney', house) ? [{ to: 'money', label: 'Money', icon: Wallet }] : []),
+    ...(can(house.role, 'viewMoney') ? [{ to: 'money', label: 'Money', icon: Wallet }] : []),
     { to: 'requests', label: 'Requests', icon: Inbox },
     { to: 'people', label: 'People', icon: Users },
   ]
@@ -48,7 +49,7 @@ export const useCurrentHouse = () => useOutletContext<House>()
 export function HouseShell() {
   const { houseId = '' } = useParams()
   const { data: house, error, refetch } = useHouse(houseId)
-  if (error && !house)
+  if (error && (!house || (error instanceof ApiError && error.status === 404)))
     return (
       <>
         <AppNav />

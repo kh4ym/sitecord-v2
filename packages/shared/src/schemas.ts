@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { INVITED_ROLES } from './roles.ts'
 import { MAX_FLOORS, PLOT_LIMITS, plotProblem } from './house.ts'
 
 // Zod normally compiles checks with eval, which the site's security policy forbids.
@@ -43,11 +44,64 @@ export const updateHouseSchema = z
     name: houseFields.name.min(1, 'Give the house a name'),
     budgetPaisa: z.int().min(MIN_BUDGET, 'Enter at least Rs 1 lakh').max(MAX_BUDGET, 'That is more than SiteCord can track'),
     site: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable(),
-    selfManaged: z.boolean(),
-    /** Where the build had got to when the house was added. Can be set once. */
-    start: z.object({ stageIndex: z.int().min(0), stageProgress: z.int().min(0).max(100) }),
+    /** The stage being built when the house was added. Can be set once. */
+    startStage: z.int().min(0).max(MAX_FLOORS + 3),
     setupHidden: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change')
 export type UpdateHouseInput = z.input<typeof updateHouseSchema>
+
+const photoIds = z.array(z.uuid()).max(6, 'Add up to 6 photos').default([])
+const amount = z.int().min(100, 'Enter an amount').max(MAX_BUDGET, 'That amount is too large')
+
+export const updateSchema = z
+  .object({
+    id: z.uuid(),
+    body: z.string().trim().max(2000).default(''),
+    workers: z.int().min(0).max(500).nullable().default(null),
+    photoIds,
+    /** Steps finished with this update. */
+    taskIds: z.array(z.uuid()).max(60).default([]),
+  })
+  .refine((u) => u.body || u.photoIds.length || u.taskIds.length, { path: ['body'], message: 'Add a photo, a note or a finished step' })
+export type UpdateInput = z.input<typeof updateSchema>
+
+export const taskSchema = z.object({ id: z.uuid(), stage: z.string().max(20), title: z.string().trim().min(2, 'Name the step').max(80) })
+export const checkSchema = z
+  .object({ passed: z.boolean(), note: z.string().trim().max(1000).default('') })
+  .refine((c) => c.passed || c.note, { path: ['note'], message: 'Say what needs fixing' })
+
+export const COST_CATEGORIES = { MATERIALS: 'Materials', LABOUR: 'Labour', CONTRACTOR: 'Contractor', OTHER: 'Other' } as const
+export type CostCategory = keyof typeof COST_CATEGORIES
+export const costSchema = z.object({
+  id: z.uuid(),
+  what: z.string().trim().min(2, 'Say what it was for').max(120),
+  category: z.enum(Object.keys(COST_CATEGORIES) as [CostCategory, ...CostCategory[]]),
+  amountPaisa: amount,
+  spentOn: z.iso.date('Choose the date'),
+  photoIds,
+})
+export type CostInput = z.input<typeof costSchema>
+
+export const REQUEST_KINDS = { QUESTION: 'Question', APPROVAL: 'Needs a yes or no', PROBLEM: 'Problem' } as const
+export type RequestKind = keyof typeof REQUEST_KINDS
+export const requestSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(Object.keys(REQUEST_KINDS) as [RequestKind, ...RequestKind[]]),
+  title: z.string().trim().min(3, 'Write a short title').max(120),
+  body: z.string().trim().max(2000).default(''),
+  amountPaisa: amount.nullable().default(null),
+  photoIds,
+})
+export type RequestInput = z.input<typeof requestSchema>
+
+export const inviteSchema = z.object({ role: z.enum(INVITED_ROLES) })
+export const inspectorSchema = z.object({
+  city: z.string().trim().min(2, 'Enter your city').max(60),
+  years: z.int().min(0).max(70),
+  feePaisa: amount,
+  licence: z.string().trim().min(3, 'Enter your PEC number').max(40),
+  about: z.string().trim().max(600).default(''),
+  listed: z.boolean(),
+})

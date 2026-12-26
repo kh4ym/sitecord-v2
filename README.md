@@ -61,12 +61,24 @@ Back it up with:
 docker compose exec -T db pg_dump -U sitecord sitecord > backup.sql
 ```
 
+## What people do
+
+Four everyday actions, the same on a phone and a computer:
+
+- **Add an update**: photos, a line of text, and tick what got finished
+- **Add a cost**: an amount and a photo of the receipt. It counts once the owner approves it
+- **Ask something**: a question, a yes or no, or a problem
+- **Invite someone**: a link, a WhatsApp message or a QR code, or pick an inspector from the list
+
+Home shows what needs you. Supervisors and inspectors never see money, contractors see only their own costs,
+and nobody can both build and inspect the same house. The history of a house can be added to but never changed.
+The building steps are reminders in plain words, not engineering advice.
+
 ## Progress
 
 - [x] 1. Accounts, roles, live notifications, navigation, Docker
 - [x] 2. Create a house, with the 3D model updating as you choose
-- [ ] 3. Invites by link, inspector directory and booking
-- [ ] 4. One inbox for every request
-- [ ] 5. Build and Money
-- [ ] 6. Offline use, Urdu, landing page, alerts while the app is closed
-- [ ] 7. Full role, phone and accessibility testing
+- [x] 3. Updates with photos, building steps, inspector checks
+- [x] 4. Costs with receipts and approval, requests, invites, inspector list
+- [ ] 5. Working without a signal, Urdu, alerts while the app is closed
+- [ ] 6. Final security, accessibility and slow-phone testing, backups, deployment

@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type FormEvent, type ReactNode } from 're
 import { useUpdateHouse } from '../lib/queries.ts'
 import { setStage } from '../stage/store.ts'
 import { Button, Field, cn } from '../ui/basics.tsx'
-import { Choice, Problem, Slider } from '../ui/controls.tsx'
+import { Choice, Problem } from '../ui/controls.tsx'
 
 type Save = (change: UpdateHouseInput) => void
 interface StepProps {
@@ -25,7 +25,7 @@ export function BudgetForm({ house, save, busy }: StepProps) {
   }
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-      <Field label="Your budget" value={text} onChange={(e) => setText(e.target.value)} placeholder="1.8 crore" autoComplete="off" error={tried ? problem : undefined} hint={problem ? 'Only you and your local representative see this.' : `That's ${formatMoney(paisa!)}`} />
+      <Field label="Your budget" value={text} onChange={(e) => setText(e.target.value)} placeholder="1.8 crore" autoComplete="off" error={tried ? problem : undefined} hint={problem ? 'Your contractor never sees this.' : `That's ${formatMoney(paisa!)}`} />
       <Button type="submit" busy={busy}>
         Save budget
       </Button>
@@ -87,33 +87,21 @@ export function SiteForm({ house, save, busy }: StepProps) {
   )
 }
 
-export function RunByForm({ house, save, busy }: StepProps) {
-  const [self, setSelf] = useState<'yes' | 'no' | null>(house.selfManaged === null ? null : house.selfManaged ? 'yes' : 'no')
-  return (
-    <div className="flex flex-col gap-3">
-      <Choice label="Who runs the work" hideLabel value={self} onChange={setSelf} options={[{ value: 'no', label: 'A contractor' }, { value: 'yes', label: 'I run it myself' }]} />
-      <p className="text-ink-2">{self === 'yes' ? 'You record progress and purchases yourself.' : 'Your contractor reports progress and purchases, and you approve the money.'}</p>
-      <Button busy={busy} disabled={!self} onClick={() => save({ selfManaged: self === 'yes' })}>
-        Save
-      </Button>
-    </div>
-  )
-}
-
 function StartForm({ house, save, busy }: StepProps) {
   const [stage, setStageIndex] = useState(house.stageIndex)
-  const [progress, setProgress] = useState(0)
-  const show = (s: number, p: number) => {
-    setStageIndex(s)
-    setProgress(p)
-    setStage({ built: s + p / 100 })
-  }
   return (
     <div className="flex flex-col gap-4">
-      <Choice label="Stage under way" hideLabel value={stage} onChange={(s) => show(s, 0)} options={stagesFor(house.floors).map((label, value) => ({ value, label }))} />
-      <Slider label="How much of it is done" unit="%" min={0} max={100} step={5} value={progress} onChange={(p) => show(stage, p)} />
-      <Button busy={busy} onClick={() => save({ start: { stageIndex: stage, stageProgress: progress } })}>
-        Save starting point
+      <Choice
+        label="What is being built now"
+        value={stage}
+        onChange={(s) => {
+          setStageIndex(s)
+          setStage({ built: s })
+        }}
+        options={stagesFor(house.floors).map((label, value) => ({ value, label }))}
+      />
+      <Button busy={busy} onClick={() => save({ startStage: stage })}>
+        Save
       </Button>
     </div>
   )
@@ -125,7 +113,6 @@ export function Setup({ house }: { house: House }) {
   const steps: { key: string; title: string; done: boolean; form: (p: StepProps) => ReactNode }[] = [
     { key: 'start', title: 'How far along is it?', done: house.startSet, form: (p) => <StartForm {...p} /> },
     { key: 'budget', title: "What's your budget?", done: house.budgetPaisa !== null, form: (p) => <BudgetForm {...p} /> },
-    { key: 'run', title: 'Who runs the work?', done: house.selfManaged !== null, form: (p) => <RunByForm {...p} /> },
     { key: 'site', title: 'Where is the site?', done: house.site !== null, form: (p) => <SiteForm {...p} /> },
   ]
   const done = steps.filter((s) => s.done).length

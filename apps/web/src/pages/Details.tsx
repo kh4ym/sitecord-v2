@@ -8,20 +8,19 @@ import { Button, Field } from '../ui/basics.tsx'
 import { Problem } from '../ui/controls.tsx'
 import { PlotPicker } from '../ui/PlotPicker.tsx'
 import { showHouse } from './Houses.tsx'
-import { BudgetForm, RunByForm, SiteForm } from './Setup.tsx'
+import { BudgetForm, SiteForm } from './Setup.tsx'
 
 export function Details() {
   const h = useCurrentHouse()
   useEffect(() => showScene('house', showHouse(h)), [h])
-  if (!can(h.role, 'manageHouse', h)) return <Navigate to={`/h/${h.id}`} replace />
+  if (!can(h.role, 'manageHouse')) return <Navigate to={`/h/${h.id}`} replace />
   return (
     <Column>
-      <h1 className="display rise text-5xl xl:text-6xl">House details</h1>
+      <h1 className="display rise text-4xl sm:text-5xl xl:text-6xl">House details</h1>
       <div className="mt-7 flex flex-col gap-4">
         <Section house={h} title="Name and place">{(p) => <PlaceForm {...p} />}</Section>
         <Section house={h} title="Plot and floors">{(p) => <ShapeForm {...p} />}</Section>
         <Section house={h} title="Budget">{(p) => <BudgetForm {...p} />}</Section>
-        <Section house={h} title="Who runs the work">{(p) => <RunByForm {...p} />}</Section>
         <Section house={h} title="Site location">{(p) => <SiteForm {...p} />}</Section>
         <Archive house={h} />
       </div>

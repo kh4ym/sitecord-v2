@@ -1,0 +1,171 @@
+import { randomBytes } from 'node:crypto'
+import { Router } from 'express'
+import { ROLE_LABELS, can, inspectorSchema, inviteSchema, type Inspector, type InspectorProfile, type InviteInfo, type InvitedRole, type Join } from '@sitecord/shared'
+import { z } from 'zod'
+import { currentUser } from '../auth/sessions.ts'
+import { db, type Query } from '../db/index.ts'
+import { conflict, forbidden, notFound } from '../lib/errors.ts'
+import { parse, rateLimit } from '../lib/http.ts'
+import { publish } from '../realtime/hub.ts'
+import { notify } from '../realtime/notify.ts'
+import { happened, houseFor, idParam, membersOf } from '../services/house.ts'
+
+/** Routes under one house. */
+export const housePeopleRoutes = Router({ mergeParams: true })
+/** Routes for the signed-in person, across houses. */
+export const peopleRoutes = Router()
+
+const JOINS = `SELECT j.id, j.house_id AS "houseId", h.name AS "houseName", h.city, u.name AS person, j.role, j.awaiting, j.note, j.created_at AS "createdAt"
+  FROM joins j JOIN houses h ON h.id = j.house_id AND h.archived_at IS NULL JOIN users u ON u.id = j.user_id WHERE j.status = 'PENDING'`
+const roleName = (role: InvitedRole) => ROLE_LABELS[role].toLowerCase()
+
+/** Refuses people who can't take this role here. Inspectors must never have been part of the building team. */
+async function checkCanJoin(q: Query, houseId: string, userId: string, role: InvitedRole) {
+  const [past] = await q('SELECT role, removed_at FROM house_members WHERE house_id = $1 AND user_id = $2', [houseId, userId])
+  if (past && !past.removed_at) throw conflict('Already part of this house')
+  if (past && (past.role === 'INSPECTOR') !== (role === 'INSPECTOR')) throw conflict('An inspector has to be independent, so nobody can both build and inspect the same house')
+}
+
+housePeopleRoutes.post('/invites', async (req, res) => {
+  const user = currentUser(req)
+  const { role } = parse(inviteSchema, req.body)
+  const token = await db.tx(async (q) => {
+    const h = await houseFor(req, 'managePeople', q, true)
+    // One link per role, reused while it has at least a few days left.
+    const [open] = await q("SELECT token FROM invites WHERE house_id = $1 AND role = $2 AND expires_at > now() + interval '3 days' LIMIT 1", [h.id, role])
+    if (open) return open.token as string
+    const fresh = randomBytes(12).toString('base64url')
+    await q("INSERT INTO invites (token, house_id, role, created_by, expires_at) VALUES ($1, $2, $3, $4, now() + interval '14 days')", [fresh, h.id, role, user.id])
+    return fresh
+  })
+  res.json({ token })
+})
+
+async function findInvite(q: Query, token: string) {
+  const [i] = await q(
+    `SELECT i.house_id AS "houseId", i.role, h.name AS "houseName", h.city, u.name AS "invitedBy" FROM invites i
+     JOIN houses h ON h.id = i.house_id AND h.archived_at IS NULL JOIN users u ON u.id = i.created_by WHERE i.token = $1 AND i.expires_at > now()`,
+    [token],
+  )
+  if (!i) throw notFound('This invite has expired. Ask for a new link.')
+  return i as InviteInfo & { houseId: string }
+}
+const inviteLimit = rateLimit(60, 15 * 60_000)
+
+peopleRoutes.get('/invites/:token', inviteLimit, async (req, res) => {
+  const { houseName, city, role, invitedBy } = await findInvite(db.q, String(req.params.token))
+  res.json({ houseName, city, role, invitedBy } satisfies InviteInfo)
+})
+
+peopleRoutes.post('/invites/:token/join', inviteLimit, async (req, res) => {
+  const user = currentUser(req)
+  await db.tx(async (q) => {
+    const i = await findInvite(q, String(req.params.token))
+    await checkCanJoin(q, i.houseId, user.id, i.role)
+    const made = await q("INSERT INTO joins (house_id, user_id, role, awaiting) VALUES ($1, $2, $3, 'OWNER') ON CONFLICT (house_id, user_id) WHERE status = 'PENDING' DO NOTHING RETURNING id", [i.houseId, user.id, i.role])
+    if (!made.length) return
+    await happened(q, { houseId: i.houseId, actorId: user.id, text: `${user.name} asked to join as ${roleName(i.role)}`, tell: { who: 'managePeople', title: `${user.name} wants to join`, body: `As ${roleName(i.role)}`, link: '/people' } })
+  })
+  res.status(201).json({ ok: true })
+})
+
+/** What is waiting for this person, or that they are waiting for. */
+peopleRoutes.get('/joins', async (req, res) => {
+  res.json(await db.q<Join>(`${JOINS} AND j.user_id = $1 ORDER BY j.created_at DESC`, [currentUser(req).id]))
+})
+housePeopleRoutes.get('/joins', async (req, res) => {
+  const h = await houseFor(req, 'managePeople')
+  res.json(await db.q<Join>(`${JOINS} AND j.house_id = $1 ORDER BY j.created_at DESC`, [h.id]))
+})
+
+peopleRoutes.post('/joins/:joinId/answer', async (req, res) => {
+  const user = currentUser(req)
+  const { accept } = parse(z.object({ accept: z.boolean() }), req.body)
+  await db.tx(async (q) => {
+    const [j] = await q("SELECT j.*, u.name AS person FROM joins j JOIN users u ON u.id = j.user_id WHERE j.id = $1 AND j.status = 'PENDING' FOR UPDATE OF j", [idParam(req, 'joinId')])
+    if (!j) throw notFound('That has already been answered')
+    const owner = (await membersOf(q, j.house_id)).find((m) => m.role === 'OWNER')
+    const isOwner = owner?.id === user.id
+    const isPerson = j.user_id === user.id
+    if (!isOwner && !isPerson) throw notFound('That has already been answered')
+    // Only the side being asked can say yes. Either side can call it off.
+    if (accept && !(j.awaiting === 'OWNER' ? isOwner : isPerson)) throw forbidden('The other person has to answer this')
+    await q('UPDATE joins SET status = $2 WHERE id = $1', [j.id, accept ? 'APPROVED' : 'DECLINED'])
+    if (accept) {
+      await checkCanJoin(q, j.house_id, j.user_id, j.role)
+      await q(
+        `INSERT INTO house_members (house_id, user_id, role) VALUES ($1, $2, $3)
+         ON CONFLICT (house_id, user_id) DO UPDATE SET role = EXCLUDED.role, joined_at = now(), removed_at = NULL`,
+        [j.house_id, j.user_id, j.role],
+      )
+    }
+    const other = isOwner && !isPerson ? j.user_id : owner!.id
+    await happened(q, { houseId: j.house_id, actorId: user.id, text: accept ? `${j.person} joined as ${roleName(j.role)}` : `${j.person} will not be joining as ${roleName(j.role)}` })
+    const [h] = await q('SELECT name FROM houses WHERE id = $1', [j.house_id])
+    const inHouse = accept || other === owner!.id
+    await notify(q, [other], {
+      houseId: j.house_id,
+      title: isOwner ? (accept ? `Welcome to ${h!.name}` : `${h!.name} is not adding you right now`) : `${j.person} said ${accept ? 'yes' : 'no'}`,
+      link: inHouse ? `/h/${j.house_id}${other === owner!.id ? '/people' : ''}` : undefined,
+    })
+    await publish(q, [user.id, other], { type: 'house.changed', houseId: j.house_id })
+  })
+  res.status(204).end()
+})
+
+housePeopleRoutes.delete('/members/:userId', async (req, res) => {
+  const user = currentUser(req)
+  const target = idParam(req, 'userId')
+  await db.tx(async (q) => {
+    const h = await houseFor(req, 'viewHouse', q, true)
+    if (target !== user.id && !can(h.role, 'managePeople')) throw forbidden()
+    const [m] = await q("UPDATE house_members m SET removed_at = now() FROM users u WHERE m.house_id = $1 AND m.user_id = $2 AND u.id = m.user_id AND m.removed_at IS NULL AND m.role <> 'OWNER' RETURNING u.name", [h.id, target])
+    if (!m) throw conflict('The owner cannot be removed')
+    await happened(q, { houseId: h.id, actorId: user.id, text: target === user.id ? `${m.name} left the house` : `${user.name} removed ${m.name}` })
+    if (target !== user.id) await notify(q, [target], { title: `You are no longer part of ${h.name}` })
+    await publish(q, [target], { type: 'house.changed', houseId: h.id })
+  })
+  res.status(204).end()
+})
+
+peopleRoutes.get('/inspectors', async (req, res) => {
+  currentUser(req)
+  const city = String(req.query.city ?? '').trim().slice(0, 60)
+  res.json(
+    await db.q<Inspector>(
+      `SELECT u.id, u.name, i.city, i.years, i.fee_paisa::float8 AS "feePaisa", i.licence, i.about FROM inspectors i JOIN users u ON u.id = i.user_id
+       WHERE i.listed AND ($1 = '' OR lower(i.city) = lower($1)) ORDER BY i.years DESC, u.name LIMIT 100`,
+      [city],
+    ),
+  )
+})
+peopleRoutes.get('/me/inspector', async (req, res) => {
+  const [p] = await db.q<InspectorProfile>('SELECT city, years, fee_paisa::float8 AS "feePaisa", licence, about, listed FROM inspectors WHERE user_id = $1', [currentUser(req).id])
+  res.json(p ?? null)
+})
+peopleRoutes.put('/me/inspector', async (req, res) => {
+  const p = parse(inspectorSchema, req.body)
+  await db.q(
+    `INSERT INTO inspectors (user_id, city, years, fee_paisa, licence, about, listed) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (user_id) DO UPDATE SET city = $2, years = $3, fee_paisa = $4, licence = $5, about = $6, listed = $7`,
+    [currentUser(req).id, p.city, p.years, p.feePaisa, p.licence, p.about, p.listed],
+  )
+  res.json(p)
+})
+
+housePeopleRoutes.post('/inspectors/:userId', async (req, res) => {
+  const user = currentUser(req)
+  const target = idParam(req, 'userId')
+  const { note } = parse(z.object({ note: z.string().trim().max(500).default('') }), req.body ?? {})
+  await db.tx(async (q) => {
+    const h = await houseFor(req, 'managePeople', q, true)
+    const [i] = await q('SELECT u.name FROM inspectors i JOIN users u ON u.id = i.user_id WHERE i.user_id = $1 AND i.listed', [target])
+    if (!i) throw notFound('That inspector is no longer listed')
+    await checkCanJoin(q, h.id, target, 'INSPECTOR')
+    const made = await q("INSERT INTO joins (house_id, user_id, role, awaiting, note) VALUES ($1, $2, 'INSPECTOR', 'PERSON', $3) ON CONFLICT (house_id, user_id) WHERE status = 'PENDING' DO NOTHING RETURNING id", [h.id, target, note || null])
+    if (!made.length) throw conflict(`${i.name} has already been asked`)
+    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} asked ${i.name} to inspect` })
+    await notify(q, [target], { title: `${user.name} would like you to inspect a house`, body: `${h.name}, ${h.city}`, link: '/' })
+  })
+  res.status(201).json({ ok: true })
+})

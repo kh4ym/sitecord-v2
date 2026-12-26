@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { can, percentBuilt, stagesFor } from '@sitecord/shared'
+import { can, progressFrom, stagesFor, tasksFor } from '@sitecord/shared'
 import { boot } from './helpers.ts'
 
 const { browser, stop } = await boot()
@@ -26,16 +26,18 @@ test('people see only the houses they belong to', async () => {
 test('role rules', () => {
   assert.ok(!can('INSPECTOR', 'viewMoney'))
   assert.ok(!can('CONTRACTOR', 'decide'))
-  assert.ok(!can('OWNER', 'submitReport'))
-  assert.ok(can('OWNER', 'submitReport', { selfManaged: true }))
-  assert.ok(!can('LOCAL_REP', 'submitReport', { selfManaged: true }))
+  assert.ok(!can('SUPERVISOR', 'viewMoney'))
+  assert.ok(!can('LOCAL_REP', 'decide'))
+  assert.ok(!can('OWNER', 'check'), 'owners cannot pass their own inspections')
 })
 
 test('progress runs from 0 to 100 for every height', () => {
   for (let floors = 1; floors <= 5; floors++) {
     const last = stagesFor(floors).length - 1
     assert.equal(last, floors + 3)
-    assert.equal(percentBuilt(floors, 0, 0), 0)
-    assert.equal(percentBuilt(floors, last, 100), 100)
+    const all = (done: boolean) => tasksFor(floors).map((t) => ({ stage: t.stage, done }))
+    assert.deepEqual(progressFrom(floors, all(false)), { stageIndex: 0, stageProgress: 0, percent: 0 })
+    assert.deepEqual(progressFrom(floors, all(true)), { stageIndex: last, stageProgress: 100, percent: 100 })
+    assert.ok(progressFrom(floors, all(true).with(-1, { stage: 'finishing', done: false })).percent < 100, 'one step short is not finished')
   }
 })

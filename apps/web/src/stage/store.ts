@@ -37,7 +37,7 @@ export const HAT = { OWNER: '#2447f5', LOCAL_REP: '#9aacff', CONTRACTOR: '#f3efe
 export const SAMPLE_NOTES: Note[] = [
   { title: 'Columns passed inspection', body: 'First floor, DHA Phase 6 house' },
   { title: 'Steel delivered', body: '2.4 tonnes, photo attached' },
-  { title: 'Payment waiting for you', body: 'Milestone 4, first floor slab' },
+  { title: 'A cost needs your approval', body: 'Steel for the first floor' },
 ]
 
 let state: StageState = {

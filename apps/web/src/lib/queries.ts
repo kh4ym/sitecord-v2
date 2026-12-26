@@ -1,4 +1,4 @@
-import type { ArchivedHouse, CreateHouseInput, House, HouseSummary, LoginInput, NotificationList, RegisterInput, UpdateHouseInput, User } from '@sitecord/shared'
+import type { ArchivedHouse, CreateHouseInput, HomeFeed, House, HouseSummary, Inspector, InspectorProfile, InviteInfo, Join, LoginInput, Money, NotificationList, RegisterInput, RequestDetail, RequestSummary, UpdateHouseInput, User, Work } from '@sitecord/shared'
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from './api.ts'
 
@@ -74,6 +74,31 @@ export function useArchiveHouse() {
     onSuccess: (_, { id, restore }) => {
       if (!restore) client.removeQueries({ queryKey: ['house', id] })
       return client.invalidateQueries({ queryKey: ['houses'] })
+    },
+  })
+}
+
+// Everything under a house shares its key, so one live message refreshes whatever is on screen.
+const useOfHouse = <T,>(id: string, path: string, enabled = true) => useQuery({ queryKey: ['house', id, path], queryFn: () => api<T>(`/houses/${id}/${path}`), enabled })
+export const useHome = (id: string) => useOfHouse<HomeFeed>(id, 'home')
+export const useWork = (id: string) => useOfHouse<Work>(id, 'work')
+export const useMoney = (id: string) => useOfHouse<Money>(id, 'money')
+export const useRequests = (id: string) => useOfHouse<RequestSummary[]>(id, 'requests')
+export const useRequest = (id: string, requestId: string) => useOfHouse<RequestDetail>(id, `requests/${requestId}`)
+export const useHouseJoins = (id: string, enabled: boolean) => useOfHouse<Join[]>(id, 'joins', enabled)
+
+export const useMyJoins = () => useQuery({ queryKey: ['joins'], queryFn: () => api<Join[]>('/joins') })
+export const useInvite = (token: string) => useQuery({ queryKey: ['invite', token], queryFn: () => api<InviteInfo>(`/invites/${encodeURIComponent(token)}`) })
+export const useInspectors = (city: string) => useQuery({ queryKey: ['inspectors', city], queryFn: () => api<Inspector[]>(`/inspectors?city=${encodeURIComponent(city)}`) })
+export const useMyInspectorProfile = () => useQuery({ queryKey: ['my-inspector'], queryFn: () => api<InspectorProfile | null>('/me/inspector') })
+
+/** Any change, followed by a refresh of what it could have touched. */
+export function useSend<T = unknown>() {
+  const client = useQueryClient()
+  return useMutation<T, ApiError, { path: string; method?: string; body?: unknown }>({
+    mutationFn: ({ path, method = 'POST', body }) => api<T>(path, { method, body }),
+    onSuccess: () => {
+      for (const key of ['house', 'houses', 'joins', 'my-inspector', 'inspectors']) client.invalidateQueries({ queryKey: [key] })
     },
   })
 }

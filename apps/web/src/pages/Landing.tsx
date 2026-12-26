@@ -149,7 +149,7 @@ export function Landing() {
           2,
           <>
             <h2 className="display text-[clamp(2.6rem,4.1vw,4.4rem)]">Every rupee leaves a receipt</h2>
-            <p className="mt-5 max-w-md text-lg text-ink-2">A purchase arrives with its photo and its proof, or it doesn't arrive at all.</p>
+            <p className="mt-5 max-w-md text-lg text-ink-2">Your contractor adds a cost with a photo of the receipt. It counts only when you say yes.</p>
             <div className="glass mt-7 p-6">
               <p className="font-bold text-ink-2">Spent on the sample house</p>
               <p className="figure mt-2 text-[clamp(3.4rem,6vw,5rem)]">
@@ -174,7 +174,7 @@ export function Landing() {
             <h2 className="display text-[clamp(2.6rem,4.1vw,4.4rem)]">Everyone sees what they should</h2>
             <div className="glass mt-5 p-2 sm:mt-7 sm:p-3" role="group" aria-label="Roles">
               {[
-                ['Contractor', 'Reports the day, records purchases and asks for payment.'],
+                ['Contractor', 'Posts photos from the site, and adds costs for the owner to approve.'],
                 ['Owner', 'Sees everything and has the final word on money.'],
                 ['Independent inspector', 'Checks the structure, and never sees the money.'],
               ].map(([name, text], i) => (

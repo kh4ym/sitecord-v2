@@ -17,9 +17,11 @@ export function useLiveUpdates(userId: string | undefined) {
       if (event.type === 'house.changed') {
         client.invalidateQueries({ queryKey: ['house', event.houseId] })
         client.invalidateQueries({ queryKey: ['houses'] })
+        client.invalidateQueries({ queryKey: ['joins'] })
         return
       }
       const n = event.notification
+      client.invalidateQueries({ queryKey: ['joins'] })
       client.setQueryData<NotificationList>(['notifications'], (old) =>
         old && !old.items.some((x) => x.id === n.id) ? { items: [n, ...old.items], unread: old.unread + 1 } : old,
       )

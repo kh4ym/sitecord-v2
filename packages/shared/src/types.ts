@@ -1,5 +1,6 @@
 import type { Location } from './location.ts'
-import type { Role } from './roles.ts'
+import type { InvitedRole, Role } from './roles.ts'
+import type { CostCategory, RequestKind } from './schemas.ts'
 
 export interface User {
   id: string
@@ -15,10 +16,9 @@ export interface HouseSummary {
   widthFt: number
   depthFt: number
   floors: number
-  /** Null until the owner has said who runs the work. */
-  selfManaged: boolean | null
   stageIndex: number
   stageProgress: number
+  percent: number
   /** Whether the starting point of the build has been recorded. */
   startSet: boolean
   /** Null when not set, and always null for roles that may not see it. */
@@ -65,3 +65,106 @@ export type LiveEvent =
   | { type: 'notification'; notification: Notification }
   | { type: 'notifications.read' }
   | { type: 'house.changed'; houseId: string }
+
+export interface Task {
+  id: string
+  stage: string
+  title: string
+  done: boolean
+  doneBy: string | null
+  doneAt: string | null
+  needsCheck: boolean
+  /** The last inspection, if there has been one. */
+  passed: boolean | null
+  checkNote: string | null
+  checkedBy: string | null
+}
+export interface Update {
+  id: string
+  author: string
+  body: string
+  workers: number | null
+  finished: string[]
+  photos: string[]
+  createdAt: string
+}
+export interface Work {
+  tasks: Task[]
+  updates: Update[]
+}
+
+export type Decision = 'PENDING' | 'APPROVED' | 'DECLINED'
+export interface Cost {
+  id: string
+  what: string
+  category: CostCategory
+  amountPaisa: number
+  spentOn: string
+  status: Decision
+  addedBy: string
+  photos: string[]
+}
+export interface Money {
+  /** Null for people who may only see their own costs. */
+  budgetPaisa: number | null
+  approvedPaisa: number
+  pendingPaisa: number
+  byCategory: { category: CostCategory; paisa: number }[]
+  costs: Cost[]
+}
+
+export type RequestStatus = 'OPEN' | 'APPROVED' | 'DECLINED' | 'DONE'
+export interface RequestSummary {
+  id: string
+  kind: RequestKind
+  title: string
+  amountPaisa: number | null
+  status: RequestStatus
+  author: string
+  mine: boolean
+  replies: number
+  createdAt: string
+}
+export interface RequestDetail extends RequestSummary {
+  body: string
+  photos: string[]
+  decidedBy: string | null
+  messages: { id: string; author: string; mine: boolean; body: string; createdAt: string }[]
+}
+
+/** Someone who wants to join, or has been asked to. */
+export interface Join {
+  id: string
+  houseId: string
+  houseName: string
+  city: string
+  person: string
+  role: InvitedRole
+  /** Who has to answer. */
+  awaiting: 'OWNER' | 'PERSON'
+  note: string | null
+  createdAt: string
+}
+export interface InviteInfo {
+  houseName: string
+  city: string
+  role: InvitedRole
+  invitedBy: string
+}
+export interface InspectorProfile {
+  city: string
+  years: number
+  feePaisa: number
+  licence: string
+  about: string
+  listed: boolean
+}
+export interface Inspector extends Omit<InspectorProfile, 'listed'> {
+  id: string
+  name: string
+}
+
+export interface HomeFeed {
+  waiting: { key: string; title: string; detail: string; link: string }[]
+  recent: { id: string; text: string; createdAt: string }[]
+}

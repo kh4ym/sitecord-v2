@@ -15,7 +15,12 @@ get -b "$dir/a" "$url/api/houses" | grep 'DHA Phase 6' > /dev/null
 id=$(node -p 'crypto.randomUUID()')
 json=(-b "$dir/a" -H 'Content-Type: application/json')
 get "${json[@]}" -d "{\"id\":\"$id\",\"city\":\"Lahore\",\"widthFt\":35,\"depthFt\":65,\"floors\":2}" "$url/api/houses" > /dev/null
-get "${json[@]}" -X PATCH -d '{"budgetPaisa":1800000000,"site":{"lat":31.47,"lng":74.4},"start":{"stageIndex":2,"stageProgress":50}}' "$url/api/houses/$id" | grep '"budgetPaisa":1800000000' > /dev/null
+get "${json[@]}" -X PATCH -d '{"budgetPaisa":1800000000,"site":{"lat":31.47,"lng":74.4},"startStage":2}' "$url/api/houses/$id" | grep '"budgetPaisa":1800000000' > /dev/null
+# A tiny PNG, uploaded and read back, shows photos survive real PostgreSQL.
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 --decode > "$dir/p.png"
+photo=$(get -b "$dir/a" -H 'Content-Type: image/png' --data-binary "@$dir/p.png" "$url/api/houses/$id/photos" | node -p 'JSON.parse(require("fs").readFileSync(0)).id')
+get "${json[@]}" -d "{\"id\":\"$(node -p 'crypto.randomUUID()')\",\"body\":\"Check\",\"photoIds\":[\"$photo\"]}" "$url/api/houses/$id/updates" > /dev/null
+get -b "$dir/a" "$url/api/houses/$id/photos/$photo" | cmp - "$dir/p.png"
 get "${json[@]}" -X POST "$url/api/houses/$id/archive" > /dev/null
 
 curl -ksSN --max-time 20 -b "$dir/a" "$url/api/stream" > "$dir/live" & stream=$!

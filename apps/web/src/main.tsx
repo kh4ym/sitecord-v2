@@ -7,7 +7,13 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useLiveUpdates } from './lib/live.ts'
 import { queryClient, useMe } from './lib/queries.ts'
-import { Build, HouseHome, Money, People, Requests } from './pages/house.tsx'
+import { Build } from './pages/Build.tsx'
+import { HouseHome } from './pages/HouseHome.tsx'
+import { Invite } from './pages/Invite.tsx'
+import { InspectorListing } from './pages/InspectorListing.tsx'
+import { Money } from './pages/Money.tsx'
+import { People } from './pages/People.tsx'
+import { Requests } from './pages/Requests.tsx'
 import { Houses } from './pages/Houses.tsx'
 import { Details } from './pages/Details.tsx'
 import { Landing } from './pages/Landing.tsx'
@@ -32,8 +38,9 @@ function App() {
   // After signing in, people land on the page they originally opened.
   if (!me) {
     if (location.pathname === '/') return <Landing />
+    if (location.pathname.startsWith('/i/')) return <Invite token={location.pathname.slice(3)} signedIn={false} />
     if (location.pathname === '/signin' || location.pathname === '/join') return <SignIn registering={location.pathname === '/join'} />
-    return <Navigate to="/signin" replace state={{ from: location.pathname }} />
+    return <Navigate to="/signin" replace state={{ from: location.pathname + location.search }} />
   }
   return (
     <Routes>
@@ -42,6 +49,8 @@ function App() {
       ))}
       <Route path="/" element={<Houses />} />
       <Route path="/new" element={<NewHouse />} />
+      <Route path="/inspector" element={<InspectorListing />} />
+      <Route path="/i/:token" element={<Invite token={location.pathname.slice(3)} signedIn />} />
       <Route path="/h/:houseId" element={<HouseShell />}>
         <Route index element={<HouseHome />} />
         <Route path="build" element={<Build />} />

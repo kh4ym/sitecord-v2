@@ -4,6 +4,8 @@ import type { LiveEvent } from '@sitecord/shared'
 process.env.PGLITE_DIR ??= 'memory'
 process.env.DEMO_MODE = 'true'
 
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+
 export async function boot() {
   const { createApp } = await import('../src/app.ts')
   const { db } = await import('../src/db/index.ts')
@@ -30,6 +32,15 @@ export async function boot() {
       if (set) cookie = set.split(';')[0]!
       const text = await res.text()
       return { status: res.status, body: text ? JSON.parse(text) : null }
+    }
+    const photo = async (houseId: string, bytes: Uint8Array<ArrayBuffer> = PNG) => {
+      const res = await fetch(`${base}/houses/${houseId}/photos`, { method: 'POST', headers: { cookie, 'content-type': 'image/png' }, body: bytes })
+      return { status: res.status, body: await res.json() }
+    }
+    const status = async (path: string) => {
+      const res = await fetch(base + path, { headers: { cookie } })
+      await res.arrayBuffer()
+      return res.status
     }
     /** Opens the live stream; next() resolves with the following event. */
     const live = async () => {
@@ -60,7 +71,7 @@ export async function boot() {
       }
       return { next, close: () => abort.abort() }
     }
-    return { send, live }
+    return { send, photo, status, live }
   }
 
   const stop = async () => {

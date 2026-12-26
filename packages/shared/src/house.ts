@@ -11,15 +11,9 @@ export const PLOT_PRESETS = {
 export const MAX_FLOORS = 5
 const FLOOR_NAMES = ['Ground floor', 'First floor', 'Second floor', 'Third floor', 'Fourth floor']
 
-/** Blueprint, foundation, one stage per floor, roof, finishing. */
+/** Plans, foundation, one stage per floor, roof, finishing. */
 export function stagesFor(floors: number): string[] {
-  return ['Blueprint', 'Foundation', ...FLOOR_NAMES.slice(0, floors), 'Roof', 'Finishing']
-}
-
-/** Overall progress, 0 to 100, from the current stage and how far through it the house is. */
-export function percentBuilt(floors: number, stageIndex: number, stageProgress: number): number {
-  const total = stagesFor(floors).length
-  return Math.round(Math.min(100, Math.max(0, ((stageIndex + stageProgress / 100) / total) * 100)))
+  return ['Plans', 'Foundation', ...FLOOR_NAMES.slice(0, floors), 'Roof', 'Finishing']
 }
 
 export type PlotPreset = keyof typeof PLOT_PRESETS

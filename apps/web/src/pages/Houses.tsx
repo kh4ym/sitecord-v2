@@ -1,7 +1,8 @@
-import { ROLE_LABELS, percentBuilt, stagesFor, type HouseSummary } from '@sitecord/shared'
+import { ROLE_LABELS, stagesFor, type HouseSummary } from '@sitecord/shared'
 import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
+import { MyJoins } from './joins.tsx'
 import { useArchiveHouse, useArchivedHouses, useHouses, useMe } from '../lib/queries.ts'
 import { SAMPLE_HOUSE, showScene } from '../stage/store.ts'
 import { AppNav, Column } from '../Shell.tsx'
@@ -29,6 +30,7 @@ export function Houses() {
       <Column wide>
         <h1 className="display rise text-5xl sm:text-6xl xl:text-7xl">Hello, {me?.name.split(' ')[0]}</h1>
         <div className="mt-8 max-w-lg">
+          <MyJoins />
           {error && !data ? (
             <LoadError error={error} retry={refetch} />
           ) : !data ? (
@@ -47,7 +49,7 @@ export function Houses() {
           ) : (
             <ul className="flex flex-col gap-4">
               {data.map((h, i) => {
-                const built = percentBuilt(h.floors, h.stageIndex, h.stageProgress)
+                const built = h.percent
                 return (
                   <li key={h.id} className="rise" style={{ '--i': i + 1 } as CSSProperties}>
                     <Link to={`/h/${h.id}`} onPointerEnter={() => setSeen(i)} onFocus={() => setSeen(i)} className={cn('glass group block p-6 transition duration-700 ease-out', i !== seen && 'lg:opacity-80')}>
@@ -82,6 +84,12 @@ export function Houses() {
             </Link>
           )}
           <Archived />
+          <p className="mt-10 text-ink-2">
+            Do you inspect houses?{' '}
+            <Link to="/inspector" className="inline-block py-1 font-bold text-accent-text underline underline-offset-4">
+              List yourself as an inspector
+            </Link>
+          </p>
         </div>
       </Column>
     </>
@@ -99,7 +107,7 @@ function Archived() {
         {data.map((h) => (
           <li key={h.id} className="flex items-center justify-between gap-4 py-2">
             <span className="min-w-0 truncate">{h.name}</span>
-            <Button variant="plain" className="min-h-11 shrink-0 px-5" busy={restore.isPending && restore.variables.id === h.id} onClick={() => restore.mutate({ id: h.id, restore: true })}>
+            <Button variant="plain" className="min-h-11 shrink-0 px-5!" busy={restore.isPending && restore.variables.id === h.id} onClick={() => restore.mutate({ id: h.id, restore: true })}>
               Restore
             </Button>
           </li>

@@ -8,7 +8,12 @@ import { HttpError, notFound } from './lib/errors.ts'
 import { checkOrigin } from './lib/http.ts'
 import { authRoutes } from './routes/auth.ts'
 import { houseRoutes } from './routes/houses.ts'
+import { homeRoutes } from './routes/home.ts'
+import { moneyRoutes } from './routes/money.ts'
 import { notificationRoutes } from './routes/notifications.ts'
+import { housePeopleRoutes, peopleRoutes } from './routes/people.ts'
+import { requestRoutes } from './routes/requests.ts'
+import { workRoutes } from './routes/work.ts'
 
 const CSP = [
   "default-src 'self'",
@@ -42,7 +47,8 @@ export function createApp() {
   api.use(express.json({ limit: '200kb' }), checkOrigin, loadUser)
   api.use('/auth', authRoutes)
   api.use('/houses', houseRoutes)
-  api.use(notificationRoutes)
+  api.use('/houses/:houseId', homeRoutes, workRoutes, moneyRoutes, requestRoutes, housePeopleRoutes)
+  api.use(notificationRoutes, peopleRoutes)
   api.use(() => {
     throw notFound()
   })
