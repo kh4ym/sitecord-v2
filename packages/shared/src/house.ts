@@ -21,3 +21,28 @@ export function percentBuilt(floors: number, stageIndex: number, stageProgress: 
   const total = stagesFor(floors).length
   return Math.round(Math.min(100, Math.max(0, ((stageIndex + stageProgress / 100) / total) * 100)))
 }
+
+export type PlotPreset = keyof typeof PLOT_PRESETS
+export const PLOT_LIMITS = { width: [20, 80], depth: [30, 150] } as const
+export const CITIES = ['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Sialkot', 'Gujranwala', 'Quetta', 'Hyderabad', 'Bahawalpur']
+
+export function presetFor(widthFt: number, depthFt: number): PlotPreset | null {
+  return (Object.keys(PLOT_PRESETS) as PlotPreset[]).find((k) => PLOT_PRESETS[k].widthFt === widthFt && PLOT_PRESETS[k].depthFt === depthFt) ?? null
+}
+
+/** "10 Marla", or the measurements when it isn't a standard plot. */
+export function plotLabel(widthFt: number, depthFt: number): string {
+  const preset = presetFor(widthFt, depthFt)
+  return preset ? PLOT_PRESETS[preset].label : `${widthFt} × ${depthFt} ft`
+}
+
+/** Why a plot can't be used, or null when it's fine. */
+export function plotProblem(widthFt: number, depthFt: number): string | null {
+  const ratio = depthFt / widthFt
+  return ratio < 0.6 || ratio > 5 ? 'That shape is too long or too wide for a house' : null
+}
+
+export const defaultHouseName = (widthFt: number, depthFt: number, city: string) => `${plotLabel(widthFt, depthFt)} house${city.trim() ? `, ${city.trim()}` : ''}`
+
+/** The number of floors can change only while the stage under way means the same thing in both designs. */
+export const canChangeFloors = (stageIndex: number, from: number, to: number) => from === to || stageIndex < 2 + Math.min(from, to)

@@ -1,3 +1,4 @@
+import type { Location } from './location.ts'
 import type { Role } from './roles.ts'
 
 export interface User {
@@ -14,10 +15,23 @@ export interface HouseSummary {
   widthFt: number
   depthFt: number
   floors: number
-  selfManaged: boolean
+  /** Null until the owner has said who runs the work. */
+  selfManaged: boolean | null
   stageIndex: number
   stageProgress: number
+  /** Whether the starting point of the build has been recorded. */
+  startSet: boolean
+  /** Null when not set, and always null for roles that may not see it. */
+  budgetPaisa: number | null
+  site: Location | null
+  setupHidden: boolean
   role: Role
+}
+
+export interface ArchivedHouse {
+  id: string
+  name: string
+  city: string
 }
 
 export interface Member {

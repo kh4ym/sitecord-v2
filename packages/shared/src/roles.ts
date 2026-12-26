@@ -36,7 +36,7 @@ export type Permission = keyof typeof MATRIX
 /** An owner who runs the site alone also does the site team's jobs. */
 const SELF_MANAGED_OWNER: Permission[] = ['updateProgress', 'submitReport']
 
-export function can(role: Role, permission: Permission, opts: { selfManaged?: boolean } = {}): boolean {
+export function can(role: Role, permission: Permission, opts: { selfManaged?: boolean | null } = {}): boolean {
   if ((MATRIX[permission] as readonly Role[]).includes(role)) return true
   return role === 'OWNER' && !!opts.selfManaged && SELF_MANAGED_OWNER.includes(permission)
 }

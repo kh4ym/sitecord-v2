@@ -13,10 +13,10 @@ export const DEMO_PEOPLE = [
 
 const HOUSES: { row: unknown[]; team: [string, Role][] }[] = [
   {
-    row: ['DHA Phase 6 house', 'DHA Phase 6', 'Lahore', 35, 65, 2, false, 3, 45],
+    row: ['DHA Phase 6 house', 'DHA Phase 6', 'Lahore', 35, 65, 2, false, 3, 45, 1_79_00_000 * 100, 31.4745, 74.4581],
     team: [['owner', 'OWNER'], ['contractor', 'CONTRACTOR'], ['rep', 'LOCAL_REP'], ['inspector', 'INSPECTOR']],
   },
-  { row: ["Parents' house", 'Gulshan-e-Iqbal', 'Karachi', 30, 60, 1, true, 1, 60], team: [['owner', 'OWNER']] },
+  { row: ["Parents' house", 'Gulshan-e-Iqbal', 'Karachi', 30, 60, 1, true, 1, 60, 55_00_000 * 100, 24.9204, 67.0932], team: [['owner', 'OWNER']] },
 ]
 
 export async function seedDemo(): Promise<void> {
@@ -30,7 +30,7 @@ export async function seedDemo(): Promise<void> {
     }
     for (const { row, team } of HOUSES) {
       const [h] = await q(
-        'INSERT INTO houses (name, area, city, width_ft, depth_ft, floors, self_managed, stage_index, stage_progress) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
+        'INSERT INTO houses (name, area, city, width_ft, depth_ft, floors, self_managed, stage_index, stage_progress, budget_paisa, site_lat, site_lng, start_set) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true) RETURNING id',
         row,
       )
       for (const [key, role] of team) await q('INSERT INTO house_members (house_id, user_id, role) VALUES ($1, $2, $3)', [h!.id, ids[key], role])
