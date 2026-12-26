@@ -1,12 +1,18 @@
 import '@fontsource-variable/bodoni-moda/opsz.css'
 import '@fontsource-variable/nunito/index.css'
 import './styles.css'
+import type { User } from '@sitecord/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { restore } from './lib/keep.ts'
+import { choseLang, getLang, setLang, useLang } from './lib/lang.ts'
+import { api } from './lib/api.ts'
+import { openOutbox } from './lib/outbox.ts'
+import { resumeAlerts, startWorker } from './lib/push.ts'
 import { useLiveUpdates } from './lib/live.ts'
-import { queryClient, useMe } from './lib/queries.ts'
+import { choseToLeave, queryClient, useMe } from './lib/queries.ts'
 import { Build } from './pages/Build.tsx'
 import { HouseHome } from './pages/HouseHome.tsx'
 import { Invite } from './pages/Invite.tsx'
@@ -22,12 +28,25 @@ import { SignIn } from './pages/SignIn.tsx'
 import { HouseShell, NotFound } from './Shell.tsx'
 import { Backdrop } from './stage/Backdrop.tsx'
 import { LoadError } from './ui/basics.tsx'
+import { OfflineNote } from './ui/Pending.tsx'
 import { Toasts } from './ui/Toasts.tsx'
 
 function App() {
   const { data: me, error, refetch } = useMe()
   const location = useLocation()
   useLiveUpdates(me?.id)
+  const id = me?.id
+  useEffect(() => {
+    openOutbox(id, queryClient)
+    if (id) resumeAlerts(id)
+  }, [id])
+  // The language picked on this device wins; a new device starts in the one used before.
+  const theirs = me?.language
+  useEffect(() => {
+    if (!theirs || theirs === getLang()) return
+    if (choseLang()) api('/auth/me', { method: 'PATCH', body: { language: getLang() } }).then(() => queryClient.setQueryData(['me'], (old: User | null) => old && { ...old, language: getLang() }), () => {})
+    else setLang(theirs)
+  }, [theirs, id, getLang()])
   if (error && me === undefined)
     return (
       <main className="mx-auto max-w-xl p-6 pt-16">
@@ -40,6 +59,7 @@ function App() {
     if (location.pathname === '/') return <Landing />
     if (location.pathname.startsWith('/i/')) return <Invite token={location.pathname.slice(3)} signedIn={false} />
     if (location.pathname === '/signin' || location.pathname === '/join') return <SignIn registering={location.pathname === '/join'} />
+    if (choseToLeave()) return <Navigate to="/" replace />
     return <Navigate to="/signin" replace state={{ from: location.pathname + location.search }} />
   }
   return (
@@ -78,13 +98,27 @@ addEventListener(
   { passive: true },
 )
 
+/** A new language redraws every page, without disturbing the 3D scene or the page someone is on. */
+function InLanguage() {
+  const lang = useLang()
+  const navigate = useNavigate()
+  useEffect(() => startWorker(navigate), [])
+  return (
+    <div key={lang} className="contents">
+      <App />
+      <OfflineNote />
+      <Toasts />
+    </div>
+  )
+}
+
+await restore(queryClient)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Backdrop />
-        <App />
-        <Toasts />
+        <InLanguage />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

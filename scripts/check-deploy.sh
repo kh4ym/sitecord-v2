@@ -9,6 +9,7 @@ get() { curl -ksSf --max-time 10 "$@"; }
 
 get --retry 10 --retry-delay 1 --retry-all-errors "$url/api/health" | grep '"ok":true' > /dev/null
 get "$url/" | grep '<title>SiteCord</title>' > /dev/null
+get "$url/sw.js" | grep '"/assets/' > /dev/null || [[ $url == http://localhost:5180 ]] # the development server stores nothing ahead
 get -c "$dir/a" -X POST "$url/api/auth/demo/owner" | grep Ayesha > /dev/null
 get -b "$dir/a" "$url/api/houses" | grep 'DHA Phase 6' > /dev/null
 
@@ -22,6 +23,8 @@ photo=$(get -b "$dir/a" -H 'Content-Type: image/png' --data-binary "@$dir/p.png"
 get "${json[@]}" -d "{\"id\":\"$(node -p 'crypto.randomUUID()')\",\"body\":\"Check\",\"photoIds\":[\"$photo\"]}" "$url/api/houses/$id/updates" > /dev/null
 get -b "$dir/a" "$url/api/houses/$id/photos/$photo" | cmp - "$dir/p.png"
 get "${json[@]}" -X POST "$url/api/houses/$id/archive" > /dev/null
+
+get -b "$dir/a" "$url/api/push" | grep '"key":"B' > /dev/null
 
 curl -ksSN --max-time 20 -b "$dir/a" "$url/api/stream" > "$dir/live" & stream=$!
 for _ in $(seq 50); do grep -q 'event: ready' "$dir/live" && break; sleep 0.1; done

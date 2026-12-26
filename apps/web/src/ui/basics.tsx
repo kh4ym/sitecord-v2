@@ -1,3 +1,4 @@
+import { t } from '../lib/lang.ts'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useId } from 'react'
 import { initials } from '../lib/format.ts'
@@ -34,18 +35,19 @@ export function Field({ label, error, hint, className, ...rest }: FieldProps) {
   const id = useId()
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 ml-4 block text-sm font-bold">
+      <label htmlFor={id} className="mb-1.5 ms-4 block text-sm font-bold">
         {label}
       </label>
       <input
         id={id}
+        dir="auto"
         {...rest}
         aria-invalid={!!error || undefined}
         aria-describedby={error || hint ? `${id}-note` : undefined}
         className={cn('h-13 w-full rounded-full border bg-surface px-5 text-base text-ink outline-offset-0', error ? 'border-danger' : 'border-field')}
       />
       {(error || hint) && (
-        <p id={`${id}-note`} className={cn('mt-1.5 ml-4 text-sm', error ? 'font-bold text-danger' : 'text-ink-2')}>
+        <p id={`${id}-note`} className={cn('mt-1.5 ms-4 text-sm', error ? 'font-bold text-danger' : 'text-ink-2')}>
           {error ?? hint}
         </p>
       )}
@@ -68,7 +70,7 @@ export function Wordmark({ className }: { className?: string }) {
 export function Progress({ value, label }: { value: number; label: string }) {
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} className="h-1 overflow-hidden rounded-full bg-line">
-      <div className="h-full origin-left rounded-full bg-accent transition-transform duration-1000 ease-out" style={{ transform: `scaleX(${value / 100})` }} />
+      <div className="h-full origin-left rtl:origin-right rounded-full bg-accent transition-transform duration-1000 ease-out" style={{ transform: `scaleX(${value / 100})` }} />
     </div>
   )
 }
@@ -84,7 +86,7 @@ export function Message({ title, children, action }: { title: string; children?:
 }
 
 export const LoadError = ({ error, retry }: { error: Error; retry: () => void }) => (
-  <Message title="This didn't load" action={<Button variant="dark" onClick={retry}>Try again</Button>}>
+  <Message title={t("This didn't load")} action={<Button variant="dark" onClick={retry}>{t('Try again')}</Button>}>
     {error.message}
   </Message>
 )

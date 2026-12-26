@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { loginSchema, registerSchema, type User } from '@sitecord/shared'
+import { z } from 'zod'
 import { hashPassword, verifyPassword } from '../auth/password.ts'
 import { currentUser, endSession, startSession } from '../auth/sessions.ts'
 import { config } from '../config.ts'
@@ -22,20 +23,20 @@ function deviceName(agent = ''): string {
 
 async function announceSignIn(q: Query, userId: string, agent?: string) {
   const others = await q('SELECT 1 FROM sessions WHERE user_id = $1 AND expires_at > now() LIMIT 1', [userId])
-  if (others.length) await notify(q, [userId], { title: 'New sign-in to your account', body: `Signed in with ${deviceName(agent)}.` })
+  if (others.length) await notify(q, [userId], { title: { t: 'New sign-in to your account' }, body: { t: 'Signed in with {device}.', p: { device: deviceName(agent) } } })
 }
 
 authRoutes.post('/register', limit, async (req, res) => {
   const input = parse(registerSchema, req.body)
   const passwordHash = await hashPassword(input.password)
   const user = await db.tx(async (q) => {
-    const [created] = await q<User>('INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id, name, email', [
+    const [created] = await q<User>('INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id, name, email, language', [
       input.email,
       input.name,
       passwordHash,
     ])
     if (!created) throw conflict('That email already has an account', { email: 'Already registered. Sign in instead.' })
-    await notify(q, [created.id], { title: `Welcome to SiteCord, ${created.name.split(' ')[0]}`, body: 'Updates from your houses will appear here the moment they happen.' })
+    await notify(q, [created.id], { title: { t: 'Welcome to SiteCord, {name}', p: { name: created.name.split(' ')[0]! } }, body: { t: 'Updates from your houses will appear here the moment they happen.' } })
     await startSession(q, req, res, created.id)
     return created
   })
@@ -44,7 +45,7 @@ authRoutes.post('/register', limit, async (req, res) => {
 
 authRoutes.post('/login', limit, async (req, res) => {
   const input = parse(loginSchema, req.body)
-  const [found] = await db.q('SELECT id, name, email, password_hash FROM users WHERE email = $1', [input.email])
+  const [found] = await db.q('SELECT id, name, email, language, password_hash FROM users WHERE email = $1', [input.email])
   // Unknown emails take as long as wrong passwords, so timing doesn't reveal who has an account.
   const ok = await verifyPassword(input.password, found?.password_hash ?? decoy)
   if (!found || !ok) throw new HttpError(401, 'BAD_CREDENTIALS', 'That email and password don’t match')
@@ -52,7 +53,7 @@ authRoutes.post('/login', limit, async (req, res) => {
     await announceSignIn(q, found.id, req.headers['user-agent'])
     await startSession(q, req, res, found.id)
   })
-  res.json({ id: found.id, name: found.name, email: found.email } satisfies User)
+  res.json({ id: found.id, name: found.name, email: found.email, language: found.language } satisfies User)
 })
 
 authRoutes.get('/demo', (_req, res) => {
@@ -62,7 +63,7 @@ authRoutes.get('/demo', (_req, res) => {
 authRoutes.post('/demo/:key', limit, async (req, res) => {
   const person = config.demo && DEMO_PEOPLE.find((p) => p.key === req.params.key)
   if (!person) throw notFound()
-  const [user] = await db.q<User>('SELECT id, name, email FROM users WHERE email = $1', [person.email])
+  const [user] = await db.q<User>('SELECT id, name, email, language FROM users WHERE email = $1', [person.email])
   if (!user) throw notFound('Demo data is not loaded')
   await db.tx(async (q) => {
     await announceSignIn(q, user.id, req.headers['user-agent'])
@@ -73,6 +74,12 @@ authRoutes.post('/demo/:key', limit, async (req, res) => {
 
 authRoutes.get('/me', (req, res) => {
   res.json(req.user ?? null)
+})
+
+authRoutes.patch('/me', async (req, res) => {
+  const { language } = parse(z.object({ language: z.enum(['en', 'ur']) }), req.body)
+  await db.q('UPDATE users SET language = $2 WHERE id = $1', [currentUser(req).id, language])
+  res.status(204).end()
 })
 
 authRoutes.post('/logout', async (req, res) => {

@@ -1,3 +1,4 @@
+import { t, tw } from '../lib/lang.ts'
 import { ROLE_LABELS, type Join } from '@sitecord/shared'
 import { useMyJoins, useSend } from '../lib/queries.ts'
 import { Button } from '../ui/basics.tsx'
@@ -32,12 +33,12 @@ export function MyJoins() {
     <ul className="mb-4 flex flex-col gap-4">
       {data.map((j) => (
         <li key={j.id} className="glass rise p-6">
-          <p className="text-sm font-bold text-ink-2">{j.awaiting === 'PERSON' ? 'You are invited' : 'Waiting for the owner'}</p>
+          <p className="text-sm font-bold text-ink-2">{j.awaiting === 'PERSON' ? t('You are invited') : t('Waiting for the owner')}</p>
           <p className="text-lg font-extrabold">
-            {j.houseName}, as {ROLE_LABELS[j.role].toLowerCase()}
+            {t('{house}, as {~role}', { house: j.houseName, role: ROLE_LABELS[j.role] })}
           </p>
-          <p className="text-ink-2">{j.awaiting === 'PERSON' ? (j.note ?? `In ${j.city}`) : 'The house appears here as soon as they say yes.'}</p>
-          {j.awaiting === 'PERSON' ? <JoinAnswer join={j} yes="Accept" no="No thanks" /> : <JoinAnswer join={j} no="Cancel" />}
+          <p className="text-ink-2">{j.awaiting === 'PERSON' ? (j.note ?? tw(j.city)) : t('The house appears here as soon as they say yes.')}</p>
+          {j.awaiting === 'PERSON' ? <JoinAnswer join={j} yes={t('Accept')} no={t('No thanks')} /> : <JoinAnswer join={j} no={t('Cancel')} />}
         </li>
       ))}
     </ul>

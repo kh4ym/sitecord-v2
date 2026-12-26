@@ -1,11 +1,11 @@
 import type { Request } from 'express'
-import { can, rolesWith, type HouseSummary, type Member, type Permission } from '@sitecord/shared'
+import { can, rolesWith, say, type HouseSummary, type Member, type Msg, type Permission, type Text } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db, type Query } from '../db/index.ts'
 import { forbidden, notFound } from '../lib/errors.ts'
 import { publish } from '../realtime/hub.ts'
-import { notify } from '../realtime/notify.ts'
+import { notify, trim } from '../realtime/notify.ts'
 
 // bigint columns arrive as text; as doubles they stay exact far beyond any house's budget.
 export const SUMMARY = `SELECT h.id, h.name, h.area, h.city, h.width_ft AS "widthFt", h.depth_ft AS "depthFt", h.floors,
@@ -44,14 +44,15 @@ interface Happened {
   houseId: string
   actorId: string
   /** What goes in the permanent history. */
-  text: string
+  text: Msg
   money?: boolean
   /** Tells people directly, on top of refreshing everyone's screens. */
-  tell?: { who: Permission | string[]; title: string; body?: string; link: string }
+  tell?: { who: Permission | string[]; title: Msg; body?: Text; link: string }
 }
 /** Everything that follows a change: history, live refresh and alerts. Call inside its transaction. */
 export async function happened(q: Query, e: Happened): Promise<void> {
-  await q('INSERT INTO events (house_id, actor_id, text, about_money) VALUES ($1, $2, $3, $4)', [e.houseId, e.actorId, e.text.slice(0, 400), !!e.money])
+  const text = trim(e.text)
+  await q('INSERT INTO events (house_id, actor_id, text, about_money, msg) VALUES ($1, $2, $3, $4, $5::jsonb)', [e.houseId, e.actorId, say('en', text), !!e.money, JSON.stringify(text)])
   const members = await membersOf(q, e.houseId)
   if (e.tell) {
     const { who } = e.tell

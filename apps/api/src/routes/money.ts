@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { can, costSchema, formatMoney, type Cost, type CostCategory, type Money } from '@sitecord/shared'
+import { can, costSchema, type Cost, type CostCategory, type Money } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db } from '../db/index.ts'
@@ -47,14 +47,13 @@ moneyRoutes.post('/costs', async (req, res) => {
     )
     if (!made) return
     await attachPhotos(q, h.id, user.id, c.photoIds, 'cost_id', c.id)
-    const money = formatMoney(c.amountPaisa)
     await happened(q, {
       houseId: h.id,
       actorId: user.id,
       money: true,
-      text: `${user.name} added a cost: ${c.what}, ${money}`,
+      text: { t: '{name} added a cost: {what}, {#money}', p: { name: user.name, what: c.what, money: c.amountPaisa } },
       // Amounts stay out of alerts, which can show on a locked phone.
-      tell: owner ? undefined : { who: 'decide', title: 'A cost needs your approval', body: `${c.what}, from ${user.name}`, link: '/money' },
+      tell: owner ? undefined : { who: 'decide', title: { t: 'A cost needs your approval' }, body: { t: '{what}, from {name}', p: { what: c.what, name: user.name } }, link: '/money' },
     })
   })
   res.status(201).json({ id: c.id })
@@ -74,8 +73,8 @@ moneyRoutes.post('/costs/:costId/decide', async (req, res) => {
       houseId: h.id,
       actorId: user.id,
       money: true,
-      text: `${user.name} ${approve ? 'approved' : 'declined'} a cost: ${c!.what}, ${formatMoney(c!.paisa)}`,
-      tell: { who: [c!.added_by], title: `Cost ${approve ? 'approved' : 'declined'}`, body: c!.what, link: '/money' },
+      text: { t: approve ? '{name} approved a cost: {what}, {#money}' : '{name} declined a cost: {what}, {#money}', p: { name: user.name, what: c!.what, money: c!.paisa } },
+      tell: { who: [c!.added_by], title: { t: approve ? 'Cost approved' : 'Cost declined' }, body: c!.what, link: '/money' },
     })
   })
   res.status(204).end()

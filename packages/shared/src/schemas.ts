@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { INVITED_ROLES } from './roles.ts'
-import { MAX_FLOORS, PLOT_LIMITS, plotProblem } from './house.ts'
+import { MAX_FLOORS, PLOT_LIMITS, englishCity, plotProblem } from './house.ts'
 
 // Zod normally compiles checks with eval, which the site's security policy forbids.
 z.config({ jitless: true })
@@ -20,7 +20,7 @@ export type LoginInput = z.input<typeof loginSchema>
 const houseFields = {
   name: z.string().trim().max(80, 'Use 80 characters or fewer'),
   area: z.string().trim().max(120, 'Use 120 characters or fewer'),
-  city: z.string().trim().min(2, 'Enter the city').max(60),
+  city: z.string().trim().min(2, 'Enter the city').max(60).transform(englishCity),
   widthFt: z.int().min(PLOT_LIMITS.width[0]).max(PLOT_LIMITS.width[1]),
   depthFt: z.int().min(PLOT_LIMITS.depth[0]).max(PLOT_LIMITS.depth[1]),
   floors: z.int().min(1).max(MAX_FLOORS),
@@ -63,6 +63,8 @@ export const updateSchema = z
     photoIds,
     /** Steps finished with this update. */
     taskIds: z.array(z.uuid()).max(60).default([]),
+    /** When it was written on the phone. */
+    writtenAt: z.iso.datetime().nullable().default(null),
   })
   .refine((u) => u.body || u.photoIds.length || u.taskIds.length, { path: ['body'], message: 'Add a photo, a note or a finished step' })
 export type UpdateInput = z.input<typeof updateSchema>
@@ -98,7 +100,7 @@ export type RequestInput = z.input<typeof requestSchema>
 
 export const inviteSchema = z.object({ role: z.enum(INVITED_ROLES) })
 export const inspectorSchema = z.object({
-  city: z.string().trim().min(2, 'Enter your city').max(60),
+  city: z.string().trim().min(2, 'Enter your city').max(60).transform(englishCity),
   years: z.int().min(0).max(70),
   feePaisa: amount,
   licence: z.string().trim().min(3, 'Enter your PEC number').max(40),

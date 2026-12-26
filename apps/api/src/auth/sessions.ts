@@ -48,7 +48,7 @@ export const loadUser: RequestHandler = async (req, _res, next) => {
   if (token) {
     const tokenHash = hash(token)
     const [user] = await db.q<User>(
-      'SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()',
+      'SELECT u.id, u.name, u.email, u.language FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()',
       [tokenHash],
     )
     if (user) {

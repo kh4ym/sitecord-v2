@@ -42,6 +42,19 @@ A change and its notifications are saved in one transaction, which also sends a 
 The API passes it to that person's open apps over server-sent events. Nothing polls, nothing is sent
 for a change that failed, and an app that lost its connection catches up when it returns.
 
+## Without a signal, and with the app closed
+
+- **Offline**: `apps/web/public/sw.js` stores the app itself, and `lib/keep.ts` keeps the pages last seen on that device.
+  Updates, costs, requests and replies go through `lib/outbox.ts`: saved on the phone first, sent when there is a connection,
+  and safe to send twice. Signing out clears the saved pages. Ticking steps, approving and inviting need a connection.
+- **Alerts**: sent with Web Push, encrypted, in each person's language, and never with an amount. The keys are made on first
+  use and kept in the database. They need HTTPS, and on an iPhone the app has to be added to the home screen first.
+
+## Languages
+
+English text is the key and `packages/shared/src/urdu.ts` holds the Urdu, so a missing line fails the type check.
+History and alerts are saved as sentences with blanks, so two people can read the same event in different languages.
+
 ## Deploy with Docker
 
 On a server with Docker, such as an Oracle Cloud VM (Intel or ARM):
@@ -80,5 +93,5 @@ The building steps are reminders in plain words, not engineering advice.
 - [x] 2. Create a house, with the 3D model updating as you choose
 - [x] 3. Updates with photos, building steps, inspector checks
 - [x] 4. Costs with receipts and approval, requests, invites, inspector list
-- [ ] 5. Working without a signal, Urdu, alerts while the app is closed
+- [x] 5. Working without a signal, Urdu, alerts while the app is closed
 - [ ] 6. Final security, accessibility and slow-phone testing, backups, deployment

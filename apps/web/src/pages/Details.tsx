@@ -1,3 +1,4 @@
+import { t, tw } from '../lib/lang.ts'
 import { CITIES, can, plotProblem, type House, type UpdateHouseInput } from '@sitecord/shared'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router'
@@ -16,12 +17,12 @@ export function Details() {
   if (!can(h.role, 'manageHouse')) return <Navigate to={`/h/${h.id}`} replace />
   return (
     <Column>
-      <h1 className="display rise text-4xl sm:text-5xl xl:text-6xl">House details</h1>
+      <h1 className="display rise text-4xl sm:text-5xl xl:text-6xl">{t('House details')}</h1>
       <div className="mt-7 flex flex-col gap-4">
-        <Section house={h} title="Name and place">{(p) => <PlaceForm {...p} />}</Section>
-        <Section house={h} title="Plot and floors">{(p) => <ShapeForm {...p} />}</Section>
-        <Section house={h} title="Budget">{(p) => <BudgetForm {...p} />}</Section>
-        <Section house={h} title="Site location">{(p) => <SiteForm {...p} />}</Section>
+        <Section house={h} title={t('Name and place')}>{(p) => <PlaceForm {...p} />}</Section>
+        <Section house={h} title={t('Plot and floors')}>{(p) => <ShapeForm {...p} />}</Section>
+        <Section house={h} title={t('Budget')}>{(p) => <BudgetForm {...p} />}</Section>
+        <Section house={h} title={t('Site location')}>{(p) => <SiteForm {...p} />}</Section>
         <Archive house={h} />
       </div>
     </Column>
@@ -41,7 +42,7 @@ function Section({ house, title, children }: { house: House; title: string; chil
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-extrabold">{title}</h2>
         <p role="status" className="text-sm font-bold text-accent-text">
-          {update.isSuccess && 'Saved'}
+          {update.isSuccess && t('Saved')}
         </p>
       </div>
       {children({ house, save: (change) => update.mutate(change), busy: update.isPending })}
@@ -55,7 +56,7 @@ function Section({ house, title, children }: { house: House; title: string; chil
 }
 
 function PlaceForm({ house, save, busy }: FormProps) {
-  const [v, setV] = useState({ name: house.name, area: house.area, city: house.city })
+  const [v, setV] = useState({ name: house.name, area: house.area, city: tw(house.city) })
   const field = (key: keyof typeof v) => ({ value: v[key], onChange: (e: { target: { value: string } }) => setV({ ...v, [key]: e.target.value }) })
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -63,16 +64,16 @@ function PlaceForm({ house, save, busy }: FormProps) {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Field label="Name" maxLength={80} required {...field('name')} />
-      <Field label="Area or society" maxLength={120} {...field('area')} />
-      <Field label="City" list="cities" maxLength={60} minLength={2} required {...field('city')} />
+      <Field label={t('Name')} maxLength={80} required {...field('name')} />
+      <Field label={t('Area or society')} maxLength={120} {...field('area')} />
+      <Field label={t('City')} list="cities" maxLength={60} minLength={2} required {...field('city')} />
       <datalist id="cities">
         {CITIES.map((c) => (
-          <option key={c} value={c} />
+          <option key={c} value={tw(c)} />
         ))}
       </datalist>
       <Button type="submit" busy={busy}>
-        Save
+        {t('Save')}
       </Button>
     </form>
   )
@@ -84,9 +85,9 @@ function ShapeForm({ house, save, busy }: FormProps) {
   return (
     <div className="flex flex-col gap-5">
       <PlotPicker value={shape} onChange={setShape} />
-      {problem && <Problem>{problem}</Problem>}
+      {problem && <Problem>{tw(problem)}</Problem>}
       <Button busy={busy} disabled={!!problem} onClick={() => save(shape)}>
-        Save
+        {t('Save')}
       </Button>
     </div>
   )
@@ -98,16 +99,16 @@ function Archive({ house }: { house: House }) {
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <section className="glass rise p-6" style={{ '--i': 1 } as CSSProperties}>
-      <h2 className="text-lg font-extrabold">Archive this house</h2>
-      <p className="mt-1 text-ink-2">It leaves everyone's list, and nothing is deleted. You can restore it from your houses.</p>
+      <h2 className="text-lg font-extrabold">{t('Archive this house')}</h2>
+      <p className="mt-1 text-ink-2">{t("It leaves everyone's list, and nothing is deleted. You can restore it from your houses.")}</p>
       <Button variant="plain" className="mt-4 w-full" onClick={() => dialog.current!.showModal()}>
-        Archive
+        {t('Archive')}
       </Button>
       <dialog ref={dialog} aria-labelledby="archive-title" className="glass fixed m-auto w-[min(26rem,calc(100%-2rem))] p-7 text-ink backdrop:bg-[#0b0c14]/45">
         <h2 id="archive-title" className="display text-3xl">
-          Archive {house.name}?
+          {t('Archive {house}?', { house: house.name })}
         </h2>
-        <p className="mt-3 text-ink-2">Everyone on this house loses sight of it until you restore it.</p>
+        <p className="mt-3 text-ink-2">{t('Everyone on this house loses sight of it until you restore it.')}</p>
         {archive.error && (
           <div className="mt-3">
             <Problem>{archive.error.message}</Problem>
@@ -115,10 +116,10 @@ function Archive({ house }: { house: House }) {
         )}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="quiet" onClick={() => dialog.current!.close()}>
-            Keep it
+            {t('Keep it')}
           </Button>
           <Button variant="dark" busy={archive.isPending} onClick={() => archive.mutate({ id: house.id }, { onSuccess: () => navigate('/', { replace: true }) })}>
-            Archive
+            {t('Archive')}
           </Button>
         </div>
       </dialog>

@@ -2,6 +2,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
+import { getLang, subscribeLang } from '../lib/lang.ts'
 import { getTheme, subscribeTheme } from '../lib/theme.ts'
 import { House } from './House.tsx'
 import { damp, live } from './live.ts'
@@ -111,7 +112,7 @@ function Director() {
     scene.environment = env
     live.dark = getTheme() === 'dark' ? 1 : 0
     const wake = () => invalidate()
-    const off = [subscribeStage(wake), subscribeTheme(wake)]
+    const off = [subscribeStage(wake), subscribeTheme(wake), subscribeLang(wake)]
     return () => off.forEach((f) => f())
   }, [scene, env, invalidate])
 
@@ -164,9 +165,9 @@ function Director() {
     const t = smooth(at - i)
     live.openness = Math.max(0, 1 - Math.abs(at - SCENES.indexOf('open')) * 1.25)
 
-    // Text sits left and the object right; on narrow screens the object goes on top.
+    // Text sits left and the object right, or the other way round in Urdu; on narrow screens the object goes on top.
     const stacked = size.width < 1024
-    const [cx, cy, regionW, regionH] = stacked ? [0.5, 0.262, 0.92, 0.35] : [0.745, 0.54, 0.5, 0.86]
+    const [cx, cy, regionW, regionH] = stacked ? [0.5, 0.262, 0.92, 0.35] : getLang() === 'ur' ? [0.232, 0.54, 0.45, 0.86] : [0.745, 0.54, 0.5, 0.86]
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
     const reach = Math.min(half * regionH, half * regionW * (size.width / size.height))
     const [ax, az] = PLACES[a.place]
@@ -177,7 +178,7 @@ function Director() {
       x: mix(ax, bx, t),
       z: mix(az, bz, t),
       y: mix(a.look() + (a.place === 'house' ? 0.5 : 0), b.look() + (b.place === 'house' ? 0.5 : 0), t),
-      turn: mix(a.turn, b.turn, t),
+      turn: mix(a.turn, b.turn, t) * (getLang() === 'ur' ? -1 : 1),
       rise: mix(a.rise, b.rise, t) + Math.sin(Math.PI * t) * 0.08,
       dist: (radius / Math.sin(Math.atan(reach))) * (1 + journey * Math.sin(Math.PI * t)),
       radius,
@@ -230,6 +231,7 @@ function Director() {
     u.uRatio!.value = gl.getPixelRatio()
     u.uDark!.value = live.dark
     u.uStacked!.value = damp(u.uStacked!.value, stacked ? 1 : 0, 6, dt)
+    u.uFlip!.value = damp(u.uFlip!.value, getLang() === 'ur' ? 1 : 0, 4, dt)
     u.uShift!.value = damp(u.uShift!.value, at, 1.4, dt)
     u.uGrain!.value = live.still ? 0 : Math.floor(time * 12) % 60
   }, -1)

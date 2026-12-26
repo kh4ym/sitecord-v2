@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Router } from 'express'
-import { ROLE_LABELS, can, inspectorSchema, inviteSchema, type Inspector, type InspectorProfile, type InviteInfo, type InvitedRole, type Join } from '@sitecord/shared'
+import { ROLE_LABELS, can, englishCity, inspectorSchema, inviteSchema, type Inspector, type InspectorProfile, type InviteInfo, type InvitedRole, type Join } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db, type Query } from '../db/index.ts'
@@ -17,7 +17,6 @@ export const peopleRoutes = Router()
 
 const JOINS = `SELECT j.id, j.house_id AS "houseId", h.name AS "houseName", h.city, u.name AS person, j.role, j.awaiting, j.note, j.created_at AS "createdAt"
   FROM joins j JOIN houses h ON h.id = j.house_id AND h.archived_at IS NULL JOIN users u ON u.id = j.user_id WHERE j.status = 'PENDING'`
-const roleName = (role: InvitedRole) => ROLE_LABELS[role].toLowerCase()
 
 /** Refuses people who can't take this role here. Inspectors must never have been part of the building team. */
 async function checkCanJoin(q: Query, houseId: string, userId: string, role: InvitedRole) {
@@ -64,7 +63,7 @@ peopleRoutes.post('/invites/:token/join', inviteLimit, async (req, res) => {
     await checkCanJoin(q, i.houseId, user.id, i.role)
     const made = await q("INSERT INTO joins (house_id, user_id, role, awaiting) VALUES ($1, $2, $3, 'OWNER') ON CONFLICT (house_id, user_id) WHERE status = 'PENDING' DO NOTHING RETURNING id", [i.houseId, user.id, i.role])
     if (!made.length) return
-    await happened(q, { houseId: i.houseId, actorId: user.id, text: `${user.name} asked to join as ${roleName(i.role)}`, tell: { who: 'managePeople', title: `${user.name} wants to join`, body: `As ${roleName(i.role)}`, link: '/people' } })
+    await happened(q, { houseId: i.houseId, actorId: user.id, text: { t: '{name} asked to join as {~role}', p: { name: user.name, role: ROLE_LABELS[i.role] } }, tell: { who: 'managePeople', title: { t: '{name} wants to join', p: { name: user.name } }, body: { t: 'As {~role}', p: { role: ROLE_LABELS[i.role] } }, link: '/people' } })
   })
   res.status(201).json({ ok: true })
 })
@@ -100,12 +99,12 @@ peopleRoutes.post('/joins/:joinId/answer', async (req, res) => {
       )
     }
     const other = isOwner && !isPerson ? j.user_id : owner!.id
-    await happened(q, { houseId: j.house_id, actorId: user.id, text: accept ? `${j.person} joined as ${roleName(j.role)}` : `${j.person} will not be joining as ${roleName(j.role)}` })
+    await happened(q, { houseId: j.house_id, actorId: user.id, text: { t: accept ? '{name} joined as {~role}' : '{name} will not be joining as {~role}', p: { name: j.person, role: ROLE_LABELS[j.role as InvitedRole] } } })
     const [h] = await q('SELECT name FROM houses WHERE id = $1', [j.house_id])
     const inHouse = accept || other === owner!.id
     await notify(q, [other], {
       houseId: j.house_id,
-      title: isOwner ? (accept ? `Welcome to ${h!.name}` : `${h!.name} is not adding you right now`) : `${j.person} said ${accept ? 'yes' : 'no'}`,
+      title: isOwner ? { t: accept ? 'Welcome to {house}' : '{house} is not adding you right now', p: { house: h!.name } } : { t: accept ? '{name} said yes' : '{name} said no', p: { name: j.person } },
       link: inHouse ? `/h/${j.house_id}${other === owner!.id ? '/people' : ''}` : undefined,
     })
     await publish(q, [user.id, other], { type: 'house.changed', houseId: j.house_id })
@@ -121,8 +120,8 @@ housePeopleRoutes.delete('/members/:userId', async (req, res) => {
     if (target !== user.id && !can(h.role, 'managePeople')) throw forbidden()
     const [m] = await q("UPDATE house_members m SET removed_at = now() FROM users u WHERE m.house_id = $1 AND m.user_id = $2 AND u.id = m.user_id AND m.removed_at IS NULL AND m.role <> 'OWNER' RETURNING u.name", [h.id, target])
     if (!m) throw conflict('The owner cannot be removed')
-    await happened(q, { houseId: h.id, actorId: user.id, text: target === user.id ? `${m.name} left the house` : `${user.name} removed ${m.name}` })
-    if (target !== user.id) await notify(q, [target], { title: `You are no longer part of ${h.name}` })
+    await happened(q, { houseId: h.id, actorId: user.id, text: target === user.id ? { t: '{name} left the house', p: { name: m.name } } : { t: '{name} removed {person}', p: { name: user.name, person: m.name } } })
+    if (target !== user.id) await notify(q, [target], { title: { t: 'You are no longer part of {house}', p: { house: h.name } } })
     await publish(q, [target], { type: 'house.changed', houseId: h.id })
   })
   res.status(204).end()
@@ -130,7 +129,7 @@ housePeopleRoutes.delete('/members/:userId', async (req, res) => {
 
 peopleRoutes.get('/inspectors', async (req, res) => {
   currentUser(req)
-  const city = String(req.query.city ?? '').trim().slice(0, 60)
+  const city = englishCity(String(req.query.city ?? '').trim().slice(0, 60))
   res.json(
     await db.q<Inspector>(
       `SELECT u.id, u.name, i.city, i.years, i.fee_paisa::float8 AS "feePaisa", i.licence, i.about FROM inspectors i JOIN users u ON u.id = i.user_id
@@ -163,9 +162,9 @@ housePeopleRoutes.post('/inspectors/:userId', async (req, res) => {
     if (!i) throw notFound('That inspector is no longer listed')
     await checkCanJoin(q, h.id, target, 'INSPECTOR')
     const made = await q("INSERT INTO joins (house_id, user_id, role, awaiting, note) VALUES ($1, $2, 'INSPECTOR', 'PERSON', $3) ON CONFLICT (house_id, user_id) WHERE status = 'PENDING' DO NOTHING RETURNING id", [h.id, target, note || null])
-    if (!made.length) throw conflict(`${i.name} has already been asked`)
-    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} asked ${i.name} to inspect` })
-    await notify(q, [target], { title: `${user.name} would like you to inspect a house`, body: `${h.name}, ${h.city}`, link: '/' })
+    if (!made.length) throw conflict('You have already asked them')
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} asked {person} to inspect', p: { name: user.name, person: i.name } } })
+    await notify(q, [target], { title: { t: '{name} would like you to inspect a house', p: { name: user.name } }, body: { t: '{house}, {$city}', p: { house: h.name, city: h.city } }, link: '/' })
   })
   res.status(201).json({ ok: true })
 })

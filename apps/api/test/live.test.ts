@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
+import type { Msg } from '@sitecord/shared'
 import { boot } from './helpers.ts'
 
 const { browser, db, stop } = await boot()
 after(stop)
+const hello = (name: string): Msg => ({ t: 'Welcome to SiteCord, {name}', p: { name } })
 const { notify } = await import('../src/realtime/notify.ts')
 
 test('a notification reaches an open app straight away, and only its owner', async () => {
@@ -15,14 +17,14 @@ test('a notification reaches an open app straight away, and only its owner', asy
   const contractorLive = await contractor.live()
 
   const start = performance.now()
-  await db.tx((q) => notify(q, [ownerUser.id], { title: 'For the owner' }))
+  await db.tx((q) => notify(q, [ownerUser.id], { title: hello('owner') }))
   const got = await ownerLive.next()
   assert.ok(performance.now() - start < 1000, 'arrives within a second')
-  assert.equal(got?.type === 'notification' && got.notification.title, 'For the owner')
+  assert.equal(got?.type === 'notification' && got.notification.title, 'Welcome to SiteCord, owner')
 
-  await db.tx((q) => notify(q, [contractorUser.id], { title: 'For the contractor' }))
+  await db.tx((q) => notify(q, [contractorUser.id], { title: hello('contractor') }))
   const other = await contractorLive.next()
-  assert.equal(other?.type === 'notification' && other.notification.title, 'For the contractor')
+  assert.equal(other?.type === 'notification' && other.notification.title, 'Welcome to SiteCord, contractor')
   ownerLive.close()
   contractorLive.close()
 })
@@ -33,13 +35,13 @@ test('nothing is sent when the change fails', async () => {
   const live = await b.live()
   await assert.rejects(
     db.tx(async (q) => {
-      await notify(q, [user.id], { title: 'Never saved' })
+      await notify(q, [user.id], { title: hello('nobody') })
       throw new Error('undo')
     }),
   )
-  await db.tx((q) => notify(q, [user.id], { title: 'Saved' }))
+  await db.tx((q) => notify(q, [user.id], { title: hello('rep') }))
   const got = await live.next()
-  assert.equal(got?.type === 'notification' && got.notification.title, 'Saved')
+  assert.equal(got?.type === 'notification' && got.notification.title, 'Welcome to SiteCord, rep')
   live.close()
 })
 

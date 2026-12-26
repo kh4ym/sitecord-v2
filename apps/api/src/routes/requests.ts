@@ -52,10 +52,10 @@ requestRoutes.post('/requests', async (req, res) => {
     const [made] = await q('INSERT INTO requests (id, house_id, kind, title, body, amount_paisa, author_id) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING RETURNING id', [r.id, h.id, r.kind, r.title, r.body, r.amountPaisa, user.id])
     if (!made) return
     await attachPhotos(q, h.id, user.id, r.photoIds, 'request_id', r.id)
-    const asks = { QUESTION: 'asked', APPROVAL: 'needs a yes or no', PROBLEM: 'reported a problem' }[r.kind]
+    const asks = ({ QUESTION: '{name} asked', APPROVAL: '{name} needs a yes or no', PROBLEM: '{name} reported a problem' } as const)[r.kind]
     // Approvals go to the owner. Questions and problems go to everyone who might answer.
     const who = r.kind === 'APPROVAL' ? ('decide' as const) : (await membersOf(q, h.id)).map((m) => m.id)
-    await happened(q, { houseId: h.id, actorId: user.id, money: r.amountPaisa !== null, text: `${user.name} ${asks}: ${r.title}`, tell: { who, title: `${user.name} ${asks}`, body: r.title, link: `/requests?open=${r.id}` } })
+    await happened(q, { houseId: h.id, actorId: user.id, money: r.amountPaisa !== null, text: { t: `${asks}: {title}`, p: { name: user.name, title: r.title } }, tell: { who, title: { t: asks, p: { name: user.name } }, body: r.title, link: `/requests?open=${r.id}` } })
   })
   res.status(201).json({ id: r.id })
 })
@@ -71,7 +71,7 @@ requestRoutes.post('/requests/:requestId/messages', async (req, res) => {
     const others = await q('SELECT DISTINCT author_id FROM request_messages WHERE request_id = $1', [r.id])
     const current = new Set((await membersOf(q, h.id)).map((x) => x.id))
     const who = [r.author_id, ...others.map((o) => o.author_id)].filter((id) => current.has(id))
-    await happened(q, { houseId: h.id, actorId: user.id, money: r.amount_paisa !== null, text: `${user.name} replied to: ${r.title}`, tell: { who, title: `${user.name} replied`, body: r.title, link: `/requests?open=${r.id}` } })
+    await happened(q, { houseId: h.id, actorId: user.id, money: r.amount_paisa !== null, text: { t: '{name} replied to: {title}', p: { name: user.name, title: r.title } }, tell: { who, title: { t: '{name} replied', p: { name: user.name } }, body: r.title, link: `/requests?open=${r.id}` } })
   })
   res.status(201).json({ id: m.id })
 })
@@ -88,9 +88,9 @@ requestRoutes.post('/requests/:requestId/close', async (req, res) => {
     if (approval && approve === undefined) throw conflict('Choose yes or no')
     const status = !approval ? 'DONE' : approve ? 'APPROVED' : 'DECLINED'
     await q('UPDATE requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1', [r.id, status, user.id])
-    const word = { DONE: 'closed', APPROVED: 'said yes to', DECLINED: 'said no to' }[status]
+    const said = ({ DONE: '{name} closed: {title}', APPROVED: '{name} said yes to: {title}', DECLINED: '{name} said no to: {title}' } as const)[status]
     const stillHere = (await membersOf(q, h.id)).some((m) => m.id === r.author_id)
-    await happened(q, { houseId: h.id, actorId: user.id, money: r.amount_paisa !== null, text: `${user.name} ${word}: ${r.title}`, tell: stillHere ? { who: [r.author_id], title: `${user.name} ${word}`, body: r.title, link: `/requests?open=${r.id}` } : undefined })
+    await happened(q, { houseId: h.id, actorId: user.id, money: r.amount_paisa !== null, text: { t: said, p: { name: user.name, title: r.title } }, tell: stillHere ? { who: [r.author_id], title: { t: said, p: { name: user.name, title: r.title } }, link: `/requests?open=${r.id}` } : undefined })
   })
   res.status(204).end()
 })

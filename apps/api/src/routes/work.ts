@@ -1,5 +1,5 @@
 import express, { Router } from 'express'
-import { can, checkSchema, stageKeys, taskSchema, updateSchema, type Task, type Update, type Work } from '@sitecord/shared'
+import { can, checkSchema, stageKeys, taskSchema, updateSchema, type Msg, type Task, type Text, type Update, type Work } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db, type Query } from '../db/index.ts'
@@ -21,7 +21,7 @@ workRoutes.get('/work', async (req, res) => {
     [h.id, stageKeys(h.floors)],
   )
   const updates = await db.q<Update>(
-    `SELECT u.id, a.name AS author, u.body, u.workers, u.finished, u.created_at AS "createdAt", ${photosOf('u', 'update_id')} AS photos
+    `SELECT u.id, a.name AS author, u.body, u.workers, u.finished, u.written_at AS "writtenAt", u.created_at AS "createdAt", ${photosOf('u', 'update_id')} AS photos
      FROM updates u JOIN users a ON a.id = u.author_id WHERE u.house_id = $1 ORDER BY u.created_at DESC LIMIT 60`,
     [h.id],
   )
@@ -42,20 +42,32 @@ async function finish(q: Query, houseId: string, floors: number, userId: string,
 }
 const checkNeeded = (done: { needs_check: boolean; title: string }[]) => done.filter((t) => t.needs_check).map((t) => t.title)
 
+/** Worth recording only when an update waited for a signal, and never a date that can't be right. */
+function waited(writtenAt: string | null): string | null {
+  const minutes = writtenAt ? (Date.now() - Date.parse(writtenAt)) / 60_000 : 0
+  return minutes > 10 && minutes < 60 * 24 * 60 ? writtenAt : null
+}
+
 workRoutes.post('/updates', async (req, res) => {
   const user = currentUser(req)
   const u = parse(updateSchema, req.body)
   await db.tx(async (q) => {
     const h = await houseFor(req, 'doWork', q, true)
-    const [made] = await q('INSERT INTO updates (id, house_id, author_id, body, workers) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING RETURNING id', [u.id, h.id, user.id, u.body, u.workers])
+    const [made] = await q('INSERT INTO updates (id, house_id, author_id, body, workers, written_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING RETURNING id', [u.id, h.id, user.id, u.body, u.workers, waited(u.writtenAt)])
     if (!made) return // the same update, sent again after a lost connection
     await attachPhotos(q, h.id, user.id, u.photoIds, 'update_id', u.id)
     const done = await finish(q, h.id, h.floors, user.id, u.taskIds)
     await q('UPDATE updates SET finished = $2 WHERE id = $1', [u.id, done.map((t) => t.title)])
-    const summary = done.length ? `Finished: ${done.map((t) => t.title).join(', ')}` : u.body || 'New photos'
-    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} posted an update. ${summary}`, tell: { who: 'viewBudget', title: `Update from ${user.name}`, body: summary, link: '/build' } })
+    const steps = done.map((t) => t.title)
+    const summary: Text = steps.length ? { t: 'Finished: {$steps}', p: { steps } } : u.body || { t: 'New photos' }
+    const text: Msg = steps.length
+      ? { t: '{name} posted an update. Finished: {$steps}', p: { name: user.name, steps } }
+      : u.body
+        ? { t: '{name} posted an update. {note}', p: { name: user.name, note: u.body } }
+        : { t: '{name} posted new photos', p: { name: user.name } }
+    await happened(q, { houseId: h.id, actorId: user.id, text, tell: { who: 'viewBudget', title: { t: 'Update from {name}', p: { name: user.name } }, body: summary, link: '/build' } })
     const toCheck = checkNeeded(done)
-    if (toCheck.length) await happened(q, { houseId: h.id, actorId: user.id, text: `Ready to be checked: ${toCheck.join(', ')}`, tell: { who: 'check', title: 'Ready for you to check', body: toCheck.join(', '), link: '/build' } })
+    if (toCheck.length) await happened(q, { houseId: h.id, actorId: user.id, text: { t: 'Ready to be checked: {$steps}', p: { steps: toCheck } }, tell: { who: 'check', title: { t: 'Ready for you to check' }, body: { t: '{$steps}', p: { steps: toCheck } }, link: '/build' } })
   })
   res.status(201).json({ id: u.id })
 })
@@ -70,12 +82,12 @@ workRoutes.patch('/tasks/:taskId', async (req, res) => {
     if (!!t.done_at === done) return
     if (done) {
       const toCheck = checkNeeded(await finish(q, h.id, h.floors, user.id, [idParam(req, 'taskId')]))
-      return happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} finished: ${t.title}`, tell: toCheck.length ? { who: 'check', title: 'Ready for you to check', body: t.title, link: '/build' } : undefined })
+      return happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} finished: {$steps}', p: { name: user.name, steps: t.title } }, tell: toCheck.length ? { who: 'check', title: { t: 'Ready for you to check' }, body: { t: '{$steps}', p: { steps: t.title } }, link: '/build' } : undefined })
     }
     if (t.passed) throw conflict('An inspector has passed this step, so it stays done')
     await q('UPDATE tasks SET done_at = NULL, done_by = NULL WHERE id = $1', [idParam(req, 'taskId')])
     await syncProgress(q, h.id, h.floors)
-    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} reopened: ${t.title}` })
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} reopened: {$steps}', p: { name: user.name, steps: t.title } } })
   })
   res.status(204).end()
 })
@@ -95,8 +107,8 @@ workRoutes.post('/tasks/:taskId/check', async (req, res) => {
     await happened(q, {
       houseId: h.id,
       actorId: user.id,
-      text: c.passed ? `${user.name} checked and passed: ${t.title}` : `${user.name} asked for a fix: ${t.title}. ${c.note}`,
-      tell: { who: 'doWork', title: c.passed ? `Passed: ${t.title}` : `Needs fixing: ${t.title}`, body: c.note || undefined, link: '/build' },
+      text: c.passed ? { t: '{name} checked and passed: {$steps}', p: { name: user.name, steps: t.title } } : { t: '{name} asked for a fix: {$steps}. {note}', p: { name: user.name, steps: t.title, note: c.note } },
+      tell: { who: 'doWork', title: { t: c.passed ? 'Passed: {$steps}' : 'Needs fixing: {$steps}', p: { steps: t.title } }, body: c.note || undefined, link: '/build' },
     })
   })
   res.status(204).end()
@@ -111,7 +123,7 @@ workRoutes.post('/tasks', async (req, res) => {
     const made = await q('INSERT INTO tasks (id, house_id, stage, title, sort) VALUES ($1, $2, $3, $4, 100) ON CONFLICT (id) DO NOTHING RETURNING id', [t.id, h.id, t.stage, t.title])
     if (!made.length) return
     await syncProgress(q, h.id, h.floors)
-    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} added a step: ${t.title}` })
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} added a step: {$steps}', p: { name: user.name, steps: t.title } } })
   })
   res.status(201).json({ id: t.id })
 })
@@ -123,7 +135,7 @@ workRoutes.delete('/tasks/:taskId', async (req, res) => {
     const [t] = await q('UPDATE tasks SET removed_at = now() WHERE id = $1 AND house_id = $2 AND removed_at IS NULL RETURNING title', [idParam(req, 'taskId'), h.id])
     if (!t) throw notFound('Step not found')
     await syncProgress(q, h.id, h.floors)
-    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} removed a step: ${t.title}` })
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} removed a step: {$steps}', p: { name: user.name, steps: t.title } } })
   })
   res.status(204).end()
 })

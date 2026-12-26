@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { subscribeLang } from '../lib/lang.ts'
 import { damp, live } from './live.ts'
 import { getStage, useStage } from './store.ts'
 import { cementLabel, drawPhone, paint, plasterBump, random, receipt, timberColor } from './textures.ts'
@@ -112,7 +113,23 @@ export function Materials() {
 
 // ---------- The phone, showing real notifications once signed in ----------
 
+/** Counts font arrivals: Urdu letters load only when Urdu is chosen. */
+function useFontArrivals() {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    const more = () => setN((x) => x + 1)
+    document.fonts.addEventListener('loadingdone', more)
+    const off = subscribeLang(more)
+    return () => {
+      document.fonts.removeEventListener('loadingdone', more)
+      off()
+    }
+  }, [])
+  return n
+}
+
 export function Phone() {
+  const arrivals = useFontArrivals()
   const notes = useStage((s) => s.notes)
   const ready = useFontsReady()
   const { invalidate } = useThree()
@@ -127,7 +144,7 @@ export function Phone() {
     if (!first.current) bump.current = 1 // a new alert gives the phone a small nudge
     first.current = false
     invalidate()
-  }, [notes, ready, screen, invalidate])
+  }, [notes, ready, arrivals, screen, invalidate])
 
   const made = useMemo(() => {
     const rounded = (w: number, h: number, r: number) => {

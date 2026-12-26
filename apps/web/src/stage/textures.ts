@@ -1,4 +1,5 @@
 // Surfaces drawn in code, so nothing has to be downloaded.
+import { getLang } from '../lib/lang.ts'
 import * as THREE from 'three'
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void
@@ -73,7 +74,7 @@ export const timberColor = () =>
     }
   })
 
-const SANS = '"Nunito Variable", system-ui, sans-serif'
+const SANS = '"Nunito Variable", "Noto Naskh Arabic Variable", system-ui, sans-serif'
 const SERIF = '"Bodoni Moda Variable", Didot, serif'
 
 export const receipt = () =>
@@ -139,6 +140,7 @@ export const cementLabel = () =>
 
 /** The phone's screen, showing the newest notifications. */
 export function drawPhone(g: CanvasRenderingContext2D, w: number, h: number, notes: { title: string; body: string | null }[]) {
+  const urdu = getLang() === 'ur'
   const sky = g.createLinearGradient(0, 0, w, h)
   sky.addColorStop(0, '#101b57')
   sky.addColorStop(0.5, '#2447f5')
@@ -159,7 +161,7 @@ export function drawPhone(g: CanvasRenderingContext2D, w: number, h: number, not
   g.font = `200 172px ${SANS}`
   g.fillText(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), w / 2, 330)
   g.font = `600 32px ${SANS}`
-  g.fillText(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), w / 2, 148)
+  g.fillText(new Date().toLocaleDateString(urdu ? 'ur-PK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), w / 2, 148)
   const fit = (text: string, max: number) => {
     if (g.measureText(text).width <= max) return text
     while (text && g.measureText(`${text}…`).width > max) text = text.slice(0, -1)
@@ -171,6 +173,8 @@ export function drawPhone(g: CanvasRenderingContext2D, w: number, h: number, not
     g.beginPath()
     g.roundRect(34, y, w - 68, 150, 40)
     g.fill()
+    g.save()
+    if (urdu) g.translate(w - 194, 0) // the icon leads, so it moves to the right
     g.fillStyle = '#2447f5'
     g.beginPath()
     g.roundRect(60, y + 38, 74, 74, 20)
@@ -186,14 +190,17 @@ export function drawPhone(g: CanvasRenderingContext2D, w: number, h: number, not
     g.lineTo(118, y + 94)
     g.closePath()
     g.stroke()
-    g.textAlign = 'left'
+    g.restore()
+    g.textAlign = urdu ? 'right' : 'left'
+    g.direction = urdu ? 'rtl' : 'ltr'
+    const x = urdu ? w - 158 : 158
     g.fillStyle = '#111'
     g.font = `800 31px ${SANS}`
-    g.fillText(fit(n.title, w - 230), 158, y + (n.body ? 66 : 86))
+    g.fillText(fit(n.title, w - 230), x, y + (n.body ? 66 : 86))
     if (n.body) {
       g.fillStyle = '#4e4b45'
       g.font = `600 27px ${SANS}`
-      g.fillText(fit(n.body, w - 230), 158, y + 106)
+      g.fillText(fit(n.body, w - 230), x, y + 106)
     }
   })
 }

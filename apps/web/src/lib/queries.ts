@@ -1,3 +1,4 @@
+import { can } from '@sitecord/shared'
 import type { ArchivedHouse, CreateHouseInput, HomeFeed, House, HouseSummary, Inspector, InspectorProfile, InviteInfo, Join, LoginInput, Money, NotificationList, RegisterInput, RequestDetail, RequestSummary, UpdateHouseInput, User, Work } from '@sitecord/shared'
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from './api.ts'
@@ -6,8 +7,13 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: (count, err) => count < 2 && !(err instanceof ApiError && err.status >= 400 && err.status < 500),
+      // Pages stay readable without a signal, so a failed refresh keeps what was there.
+      gcTime: 7 * 86_400_000,
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      retry: (count, err) => count < 2 && !(err instanceof ApiError && err.status < 500),
     },
+    mutations: { networkMode: 'always' },
   },
 })
 
@@ -23,15 +29,23 @@ export function useSignIn() {
   const client = useQueryClient()
   return useMutation<User, ApiError, SignIn>({
     mutationFn: (s) => (s.kind === 'demo' ? api(`/auth/demo/${s.key}`, { method: 'POST' }) : api(`/auth/${s.kind}`, { body: s.input })),
-    onSuccess: (user) => client.setQueryData(['me'], user),
+    onSuccess: (user) => {
+      left = false
+      client.setQueryData(['me'], user)
+    },
   })
 }
 
+let left = false
+/** True after choosing to sign out, as opposed to a session that ran out. */
+export const choseToLeave = () => left
+
 export function useSignOut() {
   const client = useQueryClient()
-  return useMutation({
+  return useMutation<unknown, ApiError, void>({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
     onSuccess: () => {
+      left = true
       client.setQueryData(['me'], null)
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'demo' })
     },
@@ -91,6 +105,12 @@ export const useMyJoins = () => useQuery({ queryKey: ['joins'], queryFn: () => a
 export const useInvite = (token: string) => useQuery({ queryKey: ['invite', token], queryFn: () => api<InviteInfo>(`/invites/${encodeURIComponent(token)}`) })
 export const useInspectors = (city: string) => useQuery({ queryKey: ['inspectors', city], queryFn: () => api<Inspector[]>(`/inspectors?city=${encodeURIComponent(city)}`) })
 export const useMyInspectorProfile = () => useQuery({ queryKey: ['my-inspector'], queryFn: () => api<InspectorProfile | null>('/me/inspector') })
+
+/** Fetches the other places of a house in the background, so they open without a signal later. */
+export function saveForLater(client: QueryClient, h: HouseSummary) {
+  for (const path of ['home', 'work', 'requests', ...(can(h.role, 'viewMoney') ? ['money'] : [])])
+    client.prefetchQuery({ queryKey: ['house', h.id, path], queryFn: () => api(`/houses/${h.id}/${path}`), staleTime: 60_000 })
+}
 
 /** Any change, followed by a refresh of what it could have touched. */
 export function useSend<T = unknown>() {

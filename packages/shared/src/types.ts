@@ -1,3 +1,4 @@
+import type { Lang, Msg, Text } from './i18n.ts'
 import type { Location } from './location.ts'
 import type { InvitedRole, Role } from './roles.ts'
 import type { CostCategory, RequestKind } from './schemas.ts'
@@ -6,6 +7,7 @@ export interface User {
   id: string
   name: string
   email: string
+  language: Lang
 }
 
 export interface HouseSummary {
@@ -50,6 +52,8 @@ export interface Notification {
   houseId: string | null
   title: string
   body: string | null
+  /** The same words as templates, for showing them in the reader's language. */
+  msg: { title: Msg; body: Text | null } | null
   link: string | null
   readAt: string | null
   createdAt: string
@@ -85,6 +89,8 @@ export interface Update {
   body: string
   workers: number | null
   finished: string[]
+  /** When it was written, if it had to wait for a signal before it could be sent. */
+  writtenAt: string | null
   photos: string[]
   createdAt: string
 }
@@ -165,6 +171,6 @@ export interface Inspector extends Omit<InspectorProfile, 'listed'> {
 }
 
 export interface HomeFeed {
-  waiting: { key: string; title: string; detail: string; link: string }[]
-  recent: { id: string; text: string; createdAt: string }[]
+  waiting: { key: string; title: Text; detail: Msg; link: string }[]
+  recent: { id: string; text: string; msg: Msg | null; createdAt: string }[]
 }

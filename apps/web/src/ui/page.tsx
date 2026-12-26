@@ -37,11 +37,12 @@ export function TextArea({ label, error, ...rest }: AreaProps) {
   const id = useId()
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 ml-4 block text-sm font-bold">
+      <label htmlFor={id} className="mb-1.5 ms-4 block text-sm font-bold">
         {label}
       </label>
       <textarea
         id={id}
+        dir="auto"
         rows={3}
         {...rest}
         aria-invalid={!!error || undefined}
@@ -49,7 +50,7 @@ export function TextArea({ label, error, ...rest }: AreaProps) {
         className={cn('block w-full resize-y rounded-3xl border bg-surface px-5 py-3 text-base text-ink outline-offset-0', error ? 'border-danger' : 'border-field')}
       />
       {error && (
-        <p id={`${id}-note`} className="mt-1.5 ml-4 text-sm font-bold text-danger">
+        <p id={`${id}-note`} className="mt-1.5 ms-4 text-sm font-bold text-danger">
           {error}
         </p>
       )}

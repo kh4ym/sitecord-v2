@@ -13,9 +13,9 @@ export const ROLE_LABELS: Record<Role, string> = {
   INSPECTOR: 'Inspector',
 }
 export const ROLE_HINTS: Record<InvitedRole, string> = {
-  CONTRACTOR: 'Posts updates and adds costs for you to approve. Never sees your budget.',
+  CONTRACTOR: 'Posts updates and adds costs for the owner to approve. Never sees the budget.',
   SUPERVISOR: 'Posts updates from the site. Never sees money.',
-  LOCAL_REP: 'Someone you trust near the site. Sees everything and can post photos, but cannot approve money.',
+  LOCAL_REP: 'Someone trusted near the site. Sees everything and can post photos, but cannot approve money.',
   INSPECTOR: 'An independent engineer who checks the work. Never sees money.',
 }
 

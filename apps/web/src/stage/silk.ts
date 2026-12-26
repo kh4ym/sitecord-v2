@@ -12,12 +12,13 @@ export const silk = new THREE.ShaderMaterial({
     uRatio: { value: 1 },
     uDark: { value: 0 },
     uStacked: { value: 0 },
+    uFlip: { value: 0 },
     uShift: { value: 0 },
     uGrain: { value: 0 },
   },
   vertexShader: 'void main() { gl_Position = vec4(position.xy, 1.0, 1.0); }',
   fragmentShader: /* glsl */ `
-    uniform float uTime, uRatio, uDark, uStacked, uShift, uGrain;
+    uniform float uTime, uRatio, uDark, uStacked, uFlip, uShift, uGrain;
     uniform vec2 uSize;
 
     float cloth(vec2 p) {
@@ -68,7 +69,7 @@ export const silk = new THREE.ShaderMaterial({
       dark *= mix(0.5, 1.28, shade);
       dark += sheen * vec3(0.05, 0.07, 0.16);
 
-      float quiet = mix(smoothstep(0.56, 0.24, uv.x), smoothstep(0.62, 0.40, uv.y), uStacked);
+      float quiet = mix(smoothstep(0.56, 0.24, mix(uv.x, 1.0 - uv.x, uFlip)), smoothstep(0.62, 0.40, uv.y), uStacked);
       vec3 col = mix(light, dark, uDark);
       vec3 flat_ = mix(vec3(0.945, 0.943, 0.945), vec3(0.042, 0.047, 0.078), uDark);
       col = mix(col, flat_, quiet * 0.42);

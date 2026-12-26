@@ -3,6 +3,7 @@
 import type { Response } from 'express'
 import type { LiveEvent } from '@sitecord/shared'
 import { db, type Query } from '../db/index.ts'
+import { pushTo } from '../services/push.ts'
 
 const CHANNEL = 'sitecord_live'
 const HEARTBEAT_MS = 25_000
@@ -45,6 +46,7 @@ export async function startHub(): Promise<void> {
   await db.listen(CHANNEL, (payload) => {
     const { userId, event } = JSON.parse(payload) as { userId: string; event: LiveEvent }
     for (const c of clients.get(userId) ?? []) c.res.write(`data: ${JSON.stringify(event)}\n\n`)
+    if (event.type === 'notification') pushTo(userId, event.notification).catch((e) => console.error('push:', e.message))
   })
   // Keeps proxies from closing quiet connections.
   heartbeat = setInterval(() => {

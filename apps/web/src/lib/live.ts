@@ -1,6 +1,7 @@
 import type { LiveEvent, NotificationList } from '@sitecord/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { setOnline } from './net.ts'
 import { toast } from '../ui/Toasts.tsx'
 
 /** Keeps one live connection while signed in, and applies each update as it arrives. */
@@ -25,19 +26,13 @@ export function useLiveUpdates(userId: string | undefined) {
       client.setQueryData<NotificationList>(['notifications'], (old) =>
         old && !old.items.some((x) => x.id === n.id) ? { items: [n, ...old.items], unread: old.unread + 1 } : old,
       )
-      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification(n.title, { body: n.body ?? undefined, icon: '/icon.svg', tag: n.id })
-        } catch {
-          // Android Chrome only allows these from a service worker; the in-app message still shows.
-        }
-      }
       toast(n)
     }
 
     const connect = () => {
       source = new EventSource('/api/stream')
       source.addEventListener('ready', () => {
+        setOnline(true)
         // After a dropped connection, fetch whatever was missed.
         if (opened) client.invalidateQueries()
         opened = true

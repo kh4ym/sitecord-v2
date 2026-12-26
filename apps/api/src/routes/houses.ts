@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express'
-import { canChangeFloors, createHouseSchema, defaultHouseName, formatMoney, plotProblem, updateHouseSchema, type ArchivedHouse, type House, type HouseSummary } from '@sitecord/shared'
+import { canChangeFloors, createHouseSchema, defaultHouseName, plotProblem, updateHouseSchema, type ArchivedHouse, type House, type HouseSummary } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db } from '../db/index.ts'
@@ -34,7 +34,7 @@ houseRoutes.post('/', rateLimit(40, 60 * 60_000), async (req, res) => {
     if (created) {
       await q("INSERT INTO house_members (house_id, user_id, role) VALUES ($1, $2, 'OWNER')", [h.id, user.id])
       await addTasks(q, h.id, h.floors)
-      await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} added the house` })
+      await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} added the house', p: { name: user.name } } })
     } else if (!(await q("SELECT 1 FROM house_members WHERE house_id = $1 AND user_id = $2 AND role = 'OWNER'", [h.id, user.id])).length) {
       throw conflict('That house could not be created. Reload and try again.')
     }
@@ -91,7 +91,7 @@ houseRoutes.patch('/:houseId', async (req, res) => {
     }
     if (change.startStage !== undefined) await startFrom(q, h.id, floors, change.startStage)
     const budget = change.budgetPaisa !== undefined && change.budgetPaisa !== h.budgetPaisa
-    await happened(q, { houseId: h.id, actorId: user.id, money: budget, text: budget ? `${user.name} set the budget to ${formatMoney(change.budgetPaisa!)}` : `${user.name} updated the house details` })
+    await happened(q, { houseId: h.id, actorId: user.id, money: budget, text: budget ? { t: '{name} set the budget to {#money}', p: { name: user.name, money: change.budgetPaisa! } } : { t: '{name} updated the house details', p: { name: user.name } } })
   })
   res.json(await fullHouse(req))
 })
@@ -102,8 +102,8 @@ houseRoutes.post('/:houseId/archive', async (req, res) => {
     const h = await houseFor(req, 'manageHouse', q, true)
     await q('UPDATE houses SET archived_at = now() WHERE id = $1', [h.id])
     const others = (await membersOf(q, h.id)).map((m) => m.id).filter((id) => id !== user.id)
-    await happened(q, { houseId: h.id, actorId: user.id, text: `${user.name} archived the house` })
-    await notify(q, others, { title: `${h.name} was archived`, body: `${user.name} can restore it at any time.` })
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} archived the house', p: { name: user.name } } })
+    await notify(q, others, { title: { t: '{house} was archived', p: { house: h.name } }, body: { t: '{name} can restore it at any time.', p: { name: user.name } } })
   })
   res.status(204).end()
 })
@@ -120,8 +120,8 @@ houseRoutes.post('/:houseId/restore', async (req, res) => {
     )
     if (!h) throw notFound('House not found')
     const others = (await membersOf(q, id.data)).map((m) => m.id).filter((x) => x !== user.id)
-    await happened(q, { houseId: id.data, actorId: user.id, text: `${user.name} restored the house` })
-    await notify(q, others, { houseId: id.data, title: `${h.name} is back`, link: `/h/${id.data}` })
+    await happened(q, { houseId: id.data, actorId: user.id, text: { t: '{name} restored the house', p: { name: user.name } } })
+    await notify(q, others, { houseId: id.data, title: { t: '{house} is back', p: { house: h.name } }, link: `/h/${id.data}` })
   })
   res.status(204).end()
 })

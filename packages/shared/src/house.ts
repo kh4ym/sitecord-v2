@@ -1,4 +1,5 @@
 // The shape of a house: plot sizes and the stages it is built in.
+import { word } from './i18n.ts'
 
 export const PLOT_PRESETS = {
   MARLA_5: { label: '5 Marla', widthFt: 25, depthFt: 45 },
@@ -19,6 +20,9 @@ export function stagesFor(floors: number): string[] {
 export type PlotPreset = keyof typeof PLOT_PRESETS
 export const PLOT_LIMITS = { width: [20, 80], depth: [30, 150] } as const
 export const CITIES = ['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Sialkot', 'Gujranwala', 'Quetta', 'Hyderabad', 'Bahawalpur']
+
+/** Cities are saved in English, whichever language they were chosen in, so searches match. */
+export const englishCity = (name: string) => CITIES.find((c) => word('ur', c) === name || c.toLowerCase() === name.toLowerCase()) ?? name
 
 export function presetFor(widthFt: number, depthFt: number): PlotPreset | null {
   return (Object.keys(PLOT_PRESETS) as PlotPreset[]).find((k) => PLOT_PRESETS[k].widthFt === widthFt && PLOT_PRESETS[k].depthFt === depthFt) ?? null

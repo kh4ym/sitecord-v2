@@ -1,6 +1,6 @@
 // Fictional people and houses for trying the app. Demo accounts have no usable password.
 import { randomBytes } from 'node:crypto'
-import type { Role } from '@sitecord/shared'
+import { say, type Msg, type Role } from '@sitecord/shared'
 import { hashPassword } from './auth/password.ts'
 import { db, type Query } from './db/index.ts'
 import { addTasks, startFrom } from './services/tasks.ts'
@@ -64,7 +64,8 @@ async function seedStory(q: Query, passwordHash: string): Promise<void> {
   }
   const id = async (key: string) => (await q('SELECT id FROM users WHERE email = $1', [DEMO_PEOPLE.find((p) => p.key === key)!.email]))[0]!.id as string
   const [owner, contractor] = [await id('owner'), await id('contractor')]
-  const event = (who: string, text: string, days: number, money = false) => q('INSERT INTO events (house_id, actor_id, text, about_money, created_at) VALUES ($1, $2, $3, $4, now() - make_interval(days => $5))', [house.id, who, text, money, days])
+  const event = (who: string, msg: Msg, days: number, money = false) =>
+    q('INSERT INTO events (house_id, actor_id, text, about_money, created_at, msg) VALUES ($1, $2, $3, $4, now() - make_interval(days => $5), $6::jsonb)', [house.id, who, say('en', msg), money, days, JSON.stringify(msg)])
 
   for (const [body, workers, finished, days] of [
     ['Ground floor slab poured. Keeping it wet for the next week.', 14, ['Floor slab above (lenter)'], 12],
@@ -72,7 +73,7 @@ async function seedStory(q: Query, passwordHash: string): Promise<void> {
     ['Columns poured on the first floor.', 11, ['Columns'], 2],
   ] as const) {
     await q('INSERT INTO updates (id, house_id, author_id, body, workers, finished, created_at) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now() - make_interval(days => $6))', [house.id, contractor, body, workers, finished, days])
-    await event(contractor, `Imran Ali posted an update. ${body}`, days)
+    await event(contractor, { t: '{name} posted an update. {note}', p: { name: 'Imran Ali', note: body } }, days)
   }
   await q("UPDATE tasks SET done_by = $2 WHERE house_id = $1 AND stage = 'floor-1' AND done_at IS NOT NULL", [house.id, contractor])
   for (const [what, category, rupees, days, status, by] of [
@@ -82,7 +83,7 @@ async function seedStory(q: Query, passwordHash: string): Promise<void> {
     ['Steel for first floor columns', 'MATERIALS', 6_36_000, 5, 'PENDING', contractor],
   ] as const)
     await q('INSERT INTO costs (id, house_id, what, category, amount_paisa, spent_on, status, added_by) VALUES (gen_random_uuid(), $1, $2, $3, $4, current_date - $5::int, $6, $7)', [house.id, what, category, rupees * 100, days, status, by])
-  await event(contractor, 'Imran Ali added a cost: Steel for first floor columns, Rs 6.36 lakh', 5, true)
+  await event(contractor, { t: '{name} added a cost: {what}, {#money}', p: { name: 'Imran Ali', what: 'Steel for first floor columns', money: 6_36_000 * 100 } }, 5, true)
   await q("INSERT INTO requests (id, house_id, kind, title, body, amount_paisa, author_id) VALUES (gen_random_uuid(), $1, 'APPROVAL', 'Move the kitchen window', 'The neighbour is building close to that side. Moving it to the back wall gives more light.', 45000 * 100, $2)", [house.id, contractor])
   await q("INSERT INTO requests (id, house_id, kind, title, body, author_id) VALUES (gen_random_uuid(), $1, 'QUESTION', 'Which tiles for the porch?', 'The shop needs an answer this week.', $2)", [house.id, contractor])
 }

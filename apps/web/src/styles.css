@@ -92,6 +92,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Urdu: flowing Nastaliq headlines, which need room above and below, and easy-reading Naskh for the rest.
+   Letters join, so they are never spaced apart or squeezed. */
+:root:lang(ur) {
+  --font-sans: 'Nunito Variable', 'Noto Naskh Arabic Variable', system-ui, sans-serif;
+  --font-display: 'Bodoni Moda Variable', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic Variable', serif;
+}
+.display:lang(ur) {
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.95;
+}
+.display.truncate:lang(ur) {
+  padding-block: 0.35em;
+}
+/* What people typed reads in its own direction, but lines up with the page. */
+[dir='rtl'] [dir='auto']:not(input, textarea) {
+  text-align: right;
+}
+[dir='ltr'] [dir='auto']:not(input, textarea) {
+  text-align: left;
+}
+.figure:lang(ur) {
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
 /* Frosted glass: strong blur, a hairline edge, and a highlight that follows the cursor. */
 .glass {
   --mx: 30%;
@@ -223,6 +249,12 @@
   height: 4px;
   border-radius: 9px;
   background: linear-gradient(90deg, var(--color-accent) var(--fill), var(--color-line) var(--fill));
+}
+[dir='rtl'] .range::-webkit-slider-runnable-track {
+  background: linear-gradient(-90deg, var(--color-accent) var(--fill), var(--color-line) var(--fill));
+}
+[dir='rtl'] .range::-moz-range-track {
+  background: linear-gradient(-90deg, var(--color-accent) var(--fill), var(--color-line) var(--fill));
 }
 .range::-webkit-slider-thumb {
   appearance: none;

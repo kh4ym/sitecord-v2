@@ -1,3 +1,4 @@
+import { t, tw } from '../lib/lang.ts'
 import { ROLE_HINTS, ROLE_LABELS } from '@sitecord/shared'
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -5,7 +6,7 @@ import { useInvite, useSend } from '../lib/queries.ts'
 import { AppNav, Column } from '../Shell.tsx'
 import { HAT, showScene } from '../stage/store.ts'
 import { Button, LoadError, Skeleton, pill } from '../ui/basics.tsx'
-import { NavPill, ThemeButton } from '../ui/Nav.tsx'
+import { LangButton, NavPill, ThemeButton } from '../ui/Nav.tsx'
 import { Card, SendProblem, Title } from '../ui/page.tsx'
 
 /** Where an invite link opens, before or after signing in. */
@@ -23,6 +24,7 @@ export function Invite({ token, signedIn }: { token: string; signedIn: boolean }
         <AppNav />
       ) : (
         <NavPill>
+          <LangButton />
           <ThemeButton />
         </NavPill>
       )}
@@ -33,24 +35,24 @@ export function Invite({ token, signedIn }: { token: string; signedIn: boolean }
           <Skeleton className="h-60" />
         ) : (
           <>
-            <Title>Join {data.houseName}</Title>
+            <Title>{t('Join {house}', { house: data.houseName })}</Title>
             <Card className="mt-7 max-w-md">
               <p className="text-lg">
-                {data.invitedBy} invites you as <strong>{ROLE_LABELS[data.role].toLowerCase()}</strong>, in {data.city}.
+                {t('{name} invites you as {~role}, in {$city}.', { name: data.invitedBy, role: ROLE_LABELS[data.role], city: data.city })}
               </p>
-              <p className="mt-2 text-ink-2">{ROLE_HINTS[data.role].replace('for you to approve', 'for the owner to approve').replace('your budget', 'the budget')}</p>
+              <p className="mt-2 text-ink-2">{tw(ROLE_HINTS[data.role])}</p>
               <div className="mt-5 flex flex-col gap-2">
                 {signedIn ? (
                   <Button busy={send.isPending} onClick={() => send.mutate({ path: `/invites/${encodeURIComponent(token)}/join` }, { onSuccess: () => navigate('/', { replace: true }) })}>
-                    Ask to join
+                    {t('Ask to join')}
                   </Button>
                 ) : (
                   <>
                     <Link to="/join" state={state} className={pill('primary')}>
-                      Create an account
+                      {t('Create an account')}
                     </Link>
                     <Link to="/signin" state={state} className={pill('plain')}>
-                      I already have one
+                      {t('I already have one')}
                     </Link>
                   </>
                 )}

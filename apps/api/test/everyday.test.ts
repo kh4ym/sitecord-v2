@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, test } from 'node:test'
+import { say, type Text } from '@sitecord/shared'
 import type { Money, RequestSummary, Task, Work } from '@sitecord/shared'
 import { boot } from './helpers.ts'
 
@@ -33,7 +34,7 @@ test('an update finishes steps, moves progress, and tells the inspector', async 
   assert.deepEqual(w.updates[0]!.finished, [t.title])
   assert.deepEqual(w.updates[0]!.photos, [photo])
   assert.ok((await owner.send('GET', at)).body.percent > before)
-  assert.ok((await inspector.send('GET', `${at}/home`)).body.waiting.some((x: { title: string }) => x.title === t.title))
+  assert.ok((await inspector.send('GET', `${at}/home`)).body.waiting.some((x: { title: Text }) => say('en', x.title) === t.title))
   assert.equal((await contractor.send('POST', `${at}/updates`, { id: randomUUID() })).status, 400, 'an empty update is refused')
   assert.equal((await inspector.send('POST', `${at}/updates`, { id: randomUUID(), body: 'x' })).status, 403)
 })
@@ -45,7 +46,7 @@ test('only the inspector can pass a step, and a passed step stays done', async (
   assert.equal((await check(inspector, { passed: false })).status, 400, 'a fix needs a reason')
   assert.equal((await check(inspector, { passed: false, note: 'One pipe leaks' })).status, 204)
   assert.equal((await step(t.title)).done, false)
-  assert.ok((await contractor.send('GET', `${at}/home`)).body.waiting.some((x: { detail: string }) => x.detail.includes('One pipe leaks')))
+  assert.ok((await contractor.send('GET', `${at}/home`)).body.waiting.some((x: { detail: Text }) => say('en', x.detail).includes('One pipe leaks')))
   assert.equal((await check(inspector, { passed: true })).status, 409, 'it has to be finished again first')
   await contractor.send('PATCH', `${at}/tasks/${t.id}`, { done: true })
   assert.equal((await check(inspector, { passed: true })).status, 204)
@@ -117,6 +118,25 @@ test('requests: the owner decides, and priced ones are hidden from the inspector
   assert.equal((await inspector.send('GET', `${at}/requests/${question.id}`)).body.messages[0].body, 'The front')
   assert.equal((await contractor.send('POST', `${at}/requests/${question.id}/close`)).status, 403)
   assert.equal((await inspector.send('POST', `${at}/requests/${question.id}/close`)).status, 204)
+})
+
+test('an update that waited for a signal keeps the time it was written', async () => {
+  const send = async (minutes: number) => {
+    const id = randomUUID()
+    const res = await contractor.send('POST', `${at}/updates`, { id, body: 'Later', writtenAt: new Date(Date.now() - minutes * 60_000).toISOString() })
+    assert.equal(res.status, 201)
+    return (await work()).updates.find((u) => u.id === id)!.writtenAt
+  }
+  assert.ok(await send(180))
+  assert.equal(await send(1), null, 'sent straight away')
+  assert.equal(await send(-600), null, 'a date in the future is ignored')
+})
+
+test('the longest note still gets through, live message included', async () => {
+  const live = await owner.live()
+  assert.equal((await contractor.send('POST', `${at}/updates`, { id: randomUUID(), body: 'لینٹر '.repeat(330) })).status, 201)
+  assert.ok(await live.next())
+  live.close()
 })
 
 test('history can only grow', async () => {

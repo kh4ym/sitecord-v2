@@ -24,6 +24,7 @@ services:
       # Use letters and numbers in the password: it becomes part of this address.
       DATABASE_URL: postgres://sitecord:${POSTGRES_PASSWORD}@db:5432/sitecord
       DEMO_MODE: ${DEMO_MODE:-false}
+      PUBLIC_ORIGIN: https://${SITE_ADDRESS:-localhost}
 
   proxy:
     image: caddy:2-alpine
