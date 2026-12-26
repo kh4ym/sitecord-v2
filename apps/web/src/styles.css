@@ -257,74 +257,90 @@
   }
 }
 
-/* The opening, in index.html so it shows before the app has loaded: the name on the opposite theme, which then
-   flies past as the page turns from dark to light, or light to dark. Only transform and opacity move, because
-   those keep running smoothly while the device is busy starting everything else. */
+/* The opening, in index.html so it shows before the app has loaded. The name holds still on the opposite theme,
+   then the page scrolls itself up into the website, whose words and house glide in from the sides.
+   Only transform and opacity move, because those stay smooth while the device is busy starting everything else. */
 #intro {
   display: none;
 }
 [data-intro] #intro {
+  --back: #0b0c14;
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
   place-items: center;
-  overflow: clip;
   color: #f6f4ef;
-  background: radial-gradient(70% 60% at 50% 50%, #16236f, transparent), #0b0c14;
+  background: radial-gradient(70% 60% at 50% 45%, #16236f, transparent), var(--back);
 }
 [data-theme='dark'][data-intro] #intro {
+  --back: #f4f2ee;
   color: #111111;
-  background: radial-gradient(70% 60% at 50% 50%, #cbd6ff, transparent), #f4f2ee;
+  background: radial-gradient(70% 60% at 50% 45%, #cbd6ff, transparent), var(--back);
+}
+/* The lower edge melts into the page instead of cutting across it. */
+#intro::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 45svh;
+  background: linear-gradient(var(--back), transparent);
 }
 #intro svg {
-  display: block;
   width: min(62vw, 34rem);
   fill: currentColor;
-  /* Drifts closer for as long as loading takes, so it never looks stuck. */
-  animation:
-    appear 0.7s ease-out backwards,
-    drift 9s cubic-bezier(0.1, 0.6, 0.3, 1) both;
+  animation: name-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes name-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+[data-intro='open'] {
+  --scroll: 1.5s cubic-bezier(0.65, 0, 0.2, 1) both;
 }
 [data-intro='open'] #intro {
   pointer-events: none;
-  animation: fade 1s ease-in-out 0.1s both;
+  animation: scroll-away var(--scroll);
 }
-[data-intro='open'] #intro div {
-  animation: fly 1s cubic-bezier(0.6, 0, 0.8, 0.5) both;
+[data-intro='open'] :is(.backdrop, .act:first-child .words) {
+  animation: scroll-in var(--scroll);
 }
-/* The words wait for the name to clear. */
-[data-intro] .rise {
-  animation-delay: calc(0.45s + var(--i, 0) * 80ms);
+@keyframes scroll-away {
+  to {
+    transform: translateY(-146svh);
+  }
 }
-[data-intro='play'] .rise {
+@keyframes scroll-in {
+  from {
+    transform: translateY(38svh);
+  }
+}
+/* Each arrives from its own side of the screen. Stage.tsx does the same for the 3D house. */
+[data-intro] {
+  --side: -1;
+}
+[data-intro][dir='rtl'] {
+  --side: 1;
+}
+[data-intro] .act .rise,
+:is([data-intro='play'], [data-intro='open']) :is(.from-start, .from-end) {
+  animation: from-side 1.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+:is([data-intro='play'], [data-intro='open']) :is(.act .rise, .from-start, .from-end) {
+  animation-delay: calc(0.55s + var(--i, 0) * 110ms);
+}
+[data-intro='play'] :is(.act .rise, .from-start, .from-end) {
   animation-play-state: paused;
 }
-@keyframes appear {
+.from-end {
+  --away: -1;
+}
+@keyframes from-side {
   from {
     opacity: 0;
-  }
-}
-@keyframes drift {
-  from {
-    transform: scale(0.86);
-  }
-  to {
-    transform: scale(1.12);
-  }
-}
-@keyframes fly {
-  60%,
-  100% {
-    opacity: 0;
-  }
-  100% {
-    transform: scale(7);
-  }
-}
-@keyframes fade {
-  to {
-    opacity: 0;
+    transform: translateX(calc(var(--side) * var(--away, 1) * 42vw));
   }
 }
 

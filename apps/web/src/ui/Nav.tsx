@@ -29,7 +29,7 @@ export function ThemeButton({ className }: { className?: string }) {
 /** The floating bar at the top of every page. */
 export function NavPill({ middle, children }: { middle?: ReactNode; children: ReactNode }) {
   return (
-    <header className="glass pill fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 z-30 flex h-15 w-[min(72rem,calc(100%-1.5rem))] -translate-x-1/2 items-center gap-1 pe-2 ps-3 sm:gap-2 sm:ps-6">
+    <header className="from-end glass pill fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 z-30 flex h-15 w-[min(72rem,calc(100%-1.5rem))] -translate-x-1/2 items-center gap-1 pe-2 ps-3 sm:gap-2 sm:ps-6">
       {/* Inside a house on a phone, the house name takes the place of the logo. */}
       <Link to="/" className={cn('min-h-11 items-center rounded-full', middle ? 'hidden sm:flex' : 'flex ps-3 sm:ps-0')}>
         <Wordmark />

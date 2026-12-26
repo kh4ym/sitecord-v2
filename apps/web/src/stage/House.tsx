@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { introPlaying } from '../lib/intro.ts'
+import { hadIntro } from '../lib/intro.ts'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -84,7 +84,8 @@ function Model({ model }: { model: HouseModel }) {
   const shown = useRef({ built: 0, lift: live.openness, key: '' })
   useMemo(() => {
     const { built } = getStage()
-    if (live.still) shown.current.built = built
+    // After the opening the house glides in finished: building it at the same time would be too much at once.
+    if (live.still || (!previous && hadIntro)) shown.current.built = built
     else if (!previous) shown.current.built = Math.max(0, built - 1.6)
     // With a new number of floors, building resumes from the last floor both houses share.
     else if (previous.floors !== model.floors) shown.current.built = Math.min(built, previous.built, 1.9 + Math.min(previous.floors, model.floors))
@@ -98,8 +99,7 @@ function Model({ model }: { model: HouseModel }) {
     return () => new Set(geometries).forEach((g) => g.dispose())
   }, [model, geometries, invalidate])
 
-  useFrame((_, delta) => {
-    const dt = introPlaying() ? 0 : delta
+  useFrame((_, dt) => {
     const stage = getStage()
     const s = shown.current
     const gap = stage.built - s.built

@@ -60,7 +60,7 @@ export function Landing() {
   const section = (i: number, children: ReactNode) => (
     <section ref={(el) => void (sections.current[i] = el)} aria-label={t(SECTIONS[i]!)} className={cn('act', i === SECTIONS.length - 1 ? 'min-h-svh' : 'min-h-[150svh]')}>
       <div className="sticky top-0 flex min-h-svh items-end px-5 pt-[40svh] pb-6 sm:px-8 lg:items-center lg:pt-24 lg:pb-12 lg:ps-[max(13rem,calc(50vw-24rem))]">
-        <div className={cn('w-full lg:w-[min(30rem,33vw)]', i > 0 && 'passage')}>{children}</div>
+        <div className={cn('words w-full lg:w-[min(30rem,33vw)]', i > 0 && 'passage')}>{children}</div>
       </div>
     </section>
   )
@@ -77,7 +77,7 @@ export function Landing() {
         </Link>
       </NavPill>
 
-      <nav aria-label={t('Sections')} className="fixed top-1/2 start-[max(2.5rem,calc(50vw-36rem))] z-20 hidden -translate-y-1/2 lg:block">
+      <nav aria-label={t('Sections')} className="from-start fixed top-1/2 start-[max(2.5rem,calc(50vw-36rem))] z-20 hidden -translate-y-1/2 lg:block">
         <ul>
           {SECTIONS.map((name, i) => (
             <li key={name}>

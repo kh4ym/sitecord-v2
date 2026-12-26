@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { getLang, subscribeLang } from '../lib/lang.ts'
-import { introPlaying, sceneReady } from '../lib/intro.ts'
+import { hadIntro, introPlaying, sceneReady } from '../lib/intro.ts'
 import { getTheme, subscribeTheme } from '../lib/theme.ts'
 import { House } from './House.tsx'
 import { beCalm, damp, live } from './live.ts'
@@ -147,6 +147,7 @@ function Director() {
   }, [invalidate])
 
   const last = useRef(getStage().at)
+  const entrance = useRef({ t: hadIntro ? -0.25 : 1 }) // below 0 is a pause before it starts
   useFrame(({ clock }, dt) => {
     const { at } = getStage()
     const h = hand.current
@@ -201,13 +202,18 @@ function Director() {
     h.sx = damp(h.sx, touch || live.still ? 0 : h.px, 2, dt)
     h.sy = damp(h.sy, touch || live.still ? 0 : h.py, 2, dt)
 
-    const c = (cam.current ??= { ...target, dist: target.dist * (live.still ? 1 : 1.35), turn: target.turn - (live.still ? 0 : 0.7) })
+    const c = (cam.current ??= { ...target, dist: target.dist * (live.still || hadIntro ? 1 : 1.35), turn: target.turn - (live.still || hadIntro ? 0 : 0.7) })
     for (const k of Object.keys(target) as (keyof typeof target)[]) c[k] = damp(c[k], target[k], k === 'cx' || k === 'cy' ? 6 : 1.9, dt)
     const turn = c.turn + h.turn + h.sx * 0.14 + (live.still ? 0 : Math.sin(time * 0.16) * 0.1)
     const rise = THREE.MathUtils.clamp(c.rise + h.sy * 0.07, 0.03, 1.2)
     camera.position.set(c.x + Math.sin(turn) * Math.cos(rise) * c.dist, c.y + Math.sin(rise) * c.dist, c.z + Math.cos(turn) * Math.cos(rise) * c.dist)
     camera.lookAt(c.x, c.y, c.z)
-    ;(camera as THREE.PerspectiveCamera).setViewOffset(size.width, size.height, (0.5 - c.cx) * size.width, (0.5 - c.cy) * size.height, size.width, size.height)
+    // After the opening, the house comes in from the side the words don't.
+    const e = entrance.current
+    if (live.still) e.t = 1
+    else if (!introPlaying() && e.t < 1) e.t = Math.min(1, e.t + Math.min(dt, 0.04) / 1.7)
+    const aside = (1 - Math.max(0, e.t)) ** 4 * 0.75 * (getLang() === 'ur' ? -1 : 1)
+    ;(camera as THREE.PerspectiveCamera).setViewOffset(size.width, size.height, (0.5 - c.cx - aside) * size.width, (0.5 - c.cy) * size.height, size.width, size.height)
 
     // The lights travel with the camera's subject.
     const sun = key.current!
@@ -254,8 +260,6 @@ function Director() {
       drawn.current = true
       requestAnimationFrame(sceneReady)
     }
-    // The camera's own entrance waits until someone can see it.
-    if (introPlaying()) cam.current = null
     occlusion?.draw(gl, scene, camera as THREE.PerspectiveCamera, (cam.current?.radius ?? 10) * 0.1, (cam.current?.dist ?? 50) + (cam.current?.radius ?? 10) * 1.1, mix(0.82, 0.8, live.dark), cloth.current!)
   }, 1)
 
