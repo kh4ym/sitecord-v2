@@ -40,3 +40,41 @@ jobs:
       - run: bash scripts/check-backup.sh
       - if: failure()
         run: docker compose logs
+
+  # Sets up a bare server over SSH, exactly as scripts/deploy.sh does on Oracle, then updates it.
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make this machine like a new Oracle server
+        run: |
+          sudo apt-get purge -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin > /dev/null || true
+          sudo rm -rf /usr/libexec/docker /usr/local/lib/docker /var/lib/docker
+          ! docker compose version 2> /dev/null
+          sudo mkdir -p /etc/iptables
+          printf '%s\n' '*filter' ':INPUT ACCEPT [0:0]' '-A INPUT -p tcp -m state --state NEW -m tcp --dport 22 -j ACCEPT' '-A INPUT -j REJECT --reject-with icmp-host-prohibited' '-A FORWARD -j REJECT --reject-with icmp-host-prohibited' COMMIT | sudo tee /etc/iptables/rules.v4
+          sudo systemctl start ssh
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          chmod go-w ~ && ssh -o StrictHostKeyChecking=accept-new "$USER@localhost" true
+      - run: bash scripts/deploy.sh "$USER@localhost" localhost
+      - name: Both ports are open above the rule that refuses the rest, and secrets stay private
+        run: |
+          cat /etc/iptables/rules.v4
+          [[ $(grep -n 'dport 443' /etc/iptables/rules.v4 | cut -d: -f1) -lt $(grep -n 'INPUT -j REJECT' /etc/iptables/rules.v4 | cut -d: -f1) ]]
+          [[ $(sudo stat -c %a ~/sitecord/.env) == 600 ]]
+          curl -fsSk -H 'Content-Type: application/json' -d '{"name":"Stays","email":"stays@example.test","password":"long enough words"}' https://localhost/api/auth/register
+      - name: Updating keeps the data
+        run: |
+          before=$(sudo md5sum ~/sitecord/.env)
+          bash scripts/deploy.sh
+          [[ $(sudo md5sum ~/sitecord/.env) == "$before" ]]
+          [[ $(grep -c 'dport 443' /etc/iptables/rules.v4) == 1 ]]
+          curl -fsSk -H 'Content-Type: application/json' -d '{"email":"stays@example.test","password":"long enough words"}' https://localhost/api/auth/login
+          bash scripts/fetch-backup.sh copies && ls -l copies
+      - if: failure()
+        run: cd ~/sitecord && sudo docker compose ps -a && sudo docker compose logs --tail 50
