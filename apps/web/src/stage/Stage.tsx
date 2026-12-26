@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { getLang, subscribeLang } from '../lib/lang.ts'
+import { introPlaying, sceneReady } from '../lib/intro.ts'
 import { getTheme, subscribeTheme } from '../lib/theme.ts'
 import { House } from './House.tsx'
 import { beCalm, damp, live } from './live.ts'
@@ -243,11 +244,18 @@ function Director() {
   }, -1)
 
   // Desktop screens get soft contact shading on top of the finished picture.
+  const drawn = useRef(false)
   const cloth = useRef<THREE.Mesh>(null)
   const occlusion = useMemo(() => (touch ? null : new Occlusion()), [])
   useEffect(() => () => occlusion?.dispose(), [occlusion])
   useFrame(() => {
     gl.render(scene, camera)
+    if (!drawn.current) {
+      drawn.current = true
+      requestAnimationFrame(sceneReady)
+    }
+    // The camera's own entrance waits until someone can see it.
+    if (introPlaying()) cam.current = null
     occlusion?.draw(gl, scene, camera as THREE.PerspectiveCamera, (cam.current?.radius ?? 10) * 0.1, (cam.current?.dist ?? 50) + (cam.current?.radius ?? 10) * 1.1, mix(0.82, 0.8, live.dark), cloth.current!)
   }, 1)
 

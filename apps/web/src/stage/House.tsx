@@ -1,4 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
+import { introPlaying } from '../lib/intro.ts'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -97,7 +98,8 @@ function Model({ model }: { model: HouseModel }) {
     return () => new Set(geometries).forEach((g) => g.dispose())
   }, [model, geometries, invalidate])
 
-  useFrame((_, dt) => {
+  useFrame((_, delta) => {
+    const dt = introPlaying() ? 0 : delta
     const stage = getStage()
     const s = shown.current
     const gap = stage.built - s.built

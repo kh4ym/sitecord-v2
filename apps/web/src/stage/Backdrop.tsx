@@ -1,3 +1,4 @@
+import { sceneReady } from '../lib/intro.ts'
 import { Component, Suspense, lazy, type ReactNode } from 'react'
 
 // The words come first: the 3D scene starts loading once the page has settled.
@@ -12,11 +13,15 @@ const supported = (() => {
     return false
   }
 })()
+if (!supported) sceneReady()
 
 class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
+  }
+  override componentDidCatch() {
+    sceneReady()
   }
   override render() {
     return this.state.failed ? null : this.props.children

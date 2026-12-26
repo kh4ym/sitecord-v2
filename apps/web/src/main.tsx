@@ -7,6 +7,7 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { restore } from './lib/keep.ts'
+import { pageReady, playIntro } from './lib/intro.ts'
 import { choseLang, getLang, setLang, t, useLang } from './lib/lang.ts'
 import { api } from './lib/api.ts'
 import { focusHeading, usePageFocus } from './lib/focus.ts'
@@ -49,6 +50,14 @@ function App() {
     if (choseLang()) api('/auth/me', { method: 'PATCH', body: { language: getLang() } }).then(() => queryClient.setQueryData(['me'], (old: User | null) => old && { ...old, language: getLang() }), () => {})
     else setLang(theirs)
   }, [theirs, id, getLang()])
+  const loaded = me !== undefined || !!error
+  useEffect(() => {
+    if (!loaded) return
+    pageReady()
+    // Members go straight in next time, without the opening.
+    if (id) localStorage.setItem('member', '1')
+    else if (!error) localStorage.removeItem('member')
+  }, [loaded, id])
   if (error && me === undefined)
     return (
       <main className="mx-auto max-w-xl p-6 pt-16">
@@ -124,6 +133,7 @@ function InLanguage() {
   )
 }
 
+void playIntro()
 await restore(queryClient)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
