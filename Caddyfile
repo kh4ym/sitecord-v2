@@ -1,0 +1,14 @@
+{$SITE_ADDRESS} {
+	encode {
+		zstd
+		gzip
+		# Live updates must not be held back for compression.
+		match {
+			not header Content-Type text/event-stream*
+		}
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy app:4000 {
+		flush_interval -1
+	}
+}
