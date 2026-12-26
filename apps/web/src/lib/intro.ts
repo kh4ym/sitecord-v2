@@ -24,7 +24,7 @@ export async function playIntro() {
   if (!introPlaying() || !intro) return intro?.remove()
   // Anyone in a hurry can tap, scroll or press a key.
   const hurry = new Promise<void>((ok) => ['pointerdown', 'keydown', 'wheel'].forEach((e) => addEventListener(e, () => ok(), { once: true, passive: true })))
-  const held = Promise.all(intro.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => wait(HOLD))
+  const held = Promise.all(intro.querySelector('.name')!.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === 1).map((a) => a.finished)).then(() => wait(HOLD))
   await Promise.all([page.done, Promise.race([hurry, held])])
   root.dataset.intro = 'open'
   await wait(2600) // everything has settled by then
