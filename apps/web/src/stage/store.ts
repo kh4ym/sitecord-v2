@@ -30,6 +30,8 @@ export interface StageState {
   notes: Note[]
 }
 
+/** Past the last stage of any house: always finished. */
+export const MAX_STAGE = 9
 export const SAMPLE_HOUSE: HouseShape = { widthFt: 42, depthFt: 65, floors: 2 }
 export const HAT = { OWNER: '#2447f5', LOCAL_REP: '#9aacff', CONTRACTOR: '#f3efe6', SUPERVISOR: '#e39a00', INSPECTOR: '#1b1c22' }
 export const SAMPLE_NOTES: Note[] = [

@@ -64,7 +64,7 @@ docker compose exec -T db pg_dump -U sitecord sitecord > backup.sql
 ## Progress
 
 - [x] 1. Accounts, roles, live notifications, navigation, Docker
-- [ ] 2. Create a house, with the 3D model updating as you choose
+- [x] 2. Create a house, with the 3D model updating as you choose
 - [ ] 3. Invites by link, inspector directory and booking
 - [ ] 4. One inbox for every request
 - [ ] 5. Build and Money

@@ -1,11 +1,13 @@
-import { ROLE_LABELS, percentBuilt, stagesFor } from '@sitecord/shared'
+import { ROLE_LABELS, can, formatMoney, percentBuilt, plotLabel, stagesFor } from '@sitecord/shared'
 import { Check } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { timeAgo } from '../lib/format.ts'
 import { useNotifications } from '../lib/queries.ts'
 import { HAT, showScene } from '../stage/store.ts'
 import { Column, useCurrentHouse } from '../Shell.tsx'
-import { Avatar, Progress, cn } from '../ui/basics.tsx'
+import { Link } from 'react-router'
+import { Setup } from './Setup.tsx'
+import { Avatar, Progress, cn, pill } from '../ui/basics.tsx'
 import { showHouse } from './Houses.tsx'
 
 const Title = ({ children }: { children: ReactNode }) => <h1 className="display rise text-5xl xl:text-6xl">{children}</h1>
@@ -25,9 +27,11 @@ export function HouseHome() {
     <Column>
       <Title>{h.name}</Title>
       <p className="rise mt-3 text-ink-2">
-        {[h.area, h.city].filter(Boolean).join(', ')}, {h.widthFt} × {h.depthFt} ft
+        {[h.area, h.city, plotLabel(h.widthFt, h.depthFt)].filter(Boolean).join(', ')}
+        {h.budgetPaisa && `, budget ${formatMoney(h.budgetPaisa)}`}
       </p>
-      <section aria-label="Progress" className="glass rise mt-7 p-6" style={{ '--i': 1 } as CSSProperties}>
+      {can(h.role, 'manageHouse', h) && <Setup house={h} />}
+      <section aria-label="Progress" className="glass rise mt-4 p-6" style={{ '--i': 2 } as CSSProperties}>
         <div className="flex items-end justify-between gap-4">
           <p className="figure text-7xl">
             {built}
@@ -57,6 +61,11 @@ export function HouseHome() {
           })}
         </ol>
       </section>
+      {can(h.role, 'manageHouse', h) && (
+        <Link to="details" className={pill('plain', 'mt-4 self-start')}>
+          Edit house details
+        </Link>
+      )}
     </Column>
   )
 }

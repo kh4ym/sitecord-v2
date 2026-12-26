@@ -9,7 +9,9 @@ import { useLiveUpdates } from './lib/live.ts'
 import { queryClient, useMe } from './lib/queries.ts'
 import { Build, HouseHome, Money, People, Requests } from './pages/house.tsx'
 import { Houses } from './pages/Houses.tsx'
+import { Details } from './pages/Details.tsx'
 import { Landing } from './pages/Landing.tsx'
+import { NewHouse } from './pages/NewHouse.tsx'
 import { SignIn } from './pages/SignIn.tsx'
 import { HouseShell, NotFound } from './Shell.tsx'
 import { Backdrop } from './stage/Backdrop.tsx'
@@ -39,12 +41,14 @@ function App() {
         <Route key={path} path={path} element={<Navigate to={location.state?.from ?? '/'} replace />} />
       ))}
       <Route path="/" element={<Houses />} />
+      <Route path="/new" element={<NewHouse />} />
       <Route path="/h/:houseId" element={<HouseShell />}>
         <Route index element={<HouseHome />} />
         <Route path="build" element={<Build />} />
         <Route path="money" element={<Money />} />
         <Route path="requests" element={<Requests />} />
         <Route path="people" element={<People />} />
+        <Route path="details" element={<Details />} />
         <Route path="*" element={<NotFound />} />
       </Route>
       <Route path="*" element={<NotFound />} />

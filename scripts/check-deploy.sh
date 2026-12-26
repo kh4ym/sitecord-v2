@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks a running demo deployment: page, sign-in, and a live update arriving. Needs DEMO_MODE=true.
+# Checks a running demo deployment: page, sign-in, creating a house, and a live update arriving.
+# Leaves one archived sample house behind. Needs DEMO_MODE=true.
 set -euo pipefail
 url=${1:?usage: check-deploy.sh https://host}
 dir=$(mktemp -d)
@@ -10,6 +11,12 @@ get --retry 10 --retry-delay 1 --retry-all-errors "$url/api/health" | grep '"ok"
 get "$url/" | grep '<title>SiteCord</title>' > /dev/null
 get -c "$dir/a" -X POST "$url/api/auth/demo/owner" | grep Ayesha > /dev/null
 get -b "$dir/a" "$url/api/houses" | grep 'DHA Phase 6' > /dev/null
+
+id=$(node -p 'crypto.randomUUID()')
+json=(-b "$dir/a" -H 'Content-Type: application/json')
+get "${json[@]}" -d "{\"id\":\"$id\",\"city\":\"Lahore\",\"widthFt\":35,\"depthFt\":65,\"floors\":2}" "$url/api/houses" > /dev/null
+get "${json[@]}" -X PATCH -d '{"budgetPaisa":1800000000,"site":{"lat":31.47,"lng":74.4},"start":{"stageIndex":2,"stageProgress":50}}' "$url/api/houses/$id" | grep '"budgetPaisa":1800000000' > /dev/null
+get "${json[@]}" -X POST "$url/api/houses/$id/archive" > /dev/null
 
 curl -ksSN --max-time 20 -b "$dir/a" "$url/api/stream" > "$dir/live" & stream=$!
 for _ in $(seq 50); do grep -q 'event: ready' "$dir/live" && break; sleep 0.1; done

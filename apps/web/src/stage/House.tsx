@@ -29,6 +29,11 @@ function block({ size, round }: Part): THREE.BufferGeometry {
   return g
 }
 
+// Shared by every house, so changing the plot only rebuilds shapes.
+let shared: ReturnType<typeof makeMaterials> | undefined
+/** What the last house looked like, so a new shape carries on from it instead of starting again. */
+let previous: { built: number; floors: number } | undefined
+
 function makeMaterials() {
   const bump = plasterBump()
   const brick = brickColor()
@@ -61,7 +66,7 @@ export function House() {
 
 function Model({ model }: { model: HouseModel }) {
   const { invalidate } = useThree()
-  const materials = useMemo(makeMaterials, [])
+  const materials = (shared ??= makeMaterials())
   const geometries = useMemo(() => {
     const cache = new Map<string, THREE.BufferGeometry>()
     return model.parts.map((p) => {
@@ -75,7 +80,15 @@ function Model({ model }: { model: HouseModel }) {
   const lines = useRef<THREE.Group>(null)
   const trees = useRef<THREE.Group>(null)
   const lights = useRef<THREE.Group>(null)
-  const shown = useRef({ built: live.still ? getStage().built : Math.max(0, getStage().built - 1.6), lift: 0, key: '' })
+  const shown = useRef({ built: 0, lift: live.openness, key: '' })
+  useMemo(() => {
+    const { built } = getStage()
+    if (live.still) shown.current.built = built
+    else if (!previous) shown.current.built = Math.max(0, built - 1.6)
+    // With a new number of floors, building resumes from the last floor both houses share.
+    else if (previous.floors !== model.floors) shown.current.built = Math.min(built, previous.built, 1.9 + Math.min(previous.floors, model.floors))
+    else shown.current.built = previous.built
+  }, [model])
 
   useEffect(() => {
     live.radius.house = model.radius
@@ -89,7 +102,8 @@ function Model({ model }: { model: HouseModel }) {
     const s = shown.current
     const gap = stage.built - s.built
     // Construction runs at a steady pace, a little quicker when there is a lot to catch up on.
-    s.built = live.still || Math.abs(gap) < 0.002 ? stage.built : s.built + Math.sign(gap) * Math.min(Math.abs(gap), Math.min(dt, 0.05) * Math.max(0.35, Math.abs(gap) * 1.8))
+    s.built = live.still || Math.abs(gap) < 0.002 ? stage.built : s.built + Math.sign(gap) * Math.min(Math.abs(gap), Math.min(dt, 0.05) * Math.max(0.5, Math.abs(gap) * 1.8))
+    previous = { built: s.built, floors: model.floors }
     s.lift = damp(s.lift, live.openness * (stage.lifted ? 1 : 0), 2.6, dt)
     if (s.lift < 0.0005) s.lift = 0
 

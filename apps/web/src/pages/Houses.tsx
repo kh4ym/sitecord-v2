@@ -1,11 +1,11 @@
 import { ROLE_LABELS, percentBuilt, stagesFor, type HouseSummary } from '@sitecord/shared'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
-import { useHouses, useMe } from '../lib/queries.ts'
+import { useArchiveHouse, useArchivedHouses, useHouses, useMe } from '../lib/queries.ts'
 import { SAMPLE_HOUSE, showScene } from '../stage/store.ts'
 import { AppNav, Column } from '../Shell.tsx'
-import { LoadError, Message, Progress, Skeleton, cn } from '../ui/basics.tsx'
+import { Button, LoadError, Message, Progress, Skeleton, cn, pill } from '../ui/basics.tsx'
 
 export const showHouse = (h: HouseSummary) => ({
   shape: { widthFt: h.widthFt, depthFt: h.depthFt, floors: h.floors },
@@ -34,7 +34,16 @@ export function Houses() {
           ) : !data ? (
             <Skeleton className="h-64" />
           ) : data.length === 0 ? (
-            <Message title="No houses yet">Houses you own or are invited to will appear here. Creating one arrives in the next update.</Message>
+            <Message
+              title="Add your first house"
+              action={
+                <Link to="/new" className={pill('primary')}>
+                  <Plus size={18} aria-hidden /> Add a house
+                </Link>
+              }
+            >
+              Choose the plot and the floors, and watch it take shape. If someone is adding you to theirs, it will appear here by itself.
+            </Message>
           ) : (
             <ul className="flex flex-col gap-4">
               {data.map((h, i) => {
@@ -67,8 +76,35 @@ export function Houses() {
               })}
             </ul>
           )}
+          {!!data?.length && (
+            <Link to="/new" className={pill('primary', 'mt-6')}>
+              <Plus size={18} aria-hidden /> Add a house
+            </Link>
+          )}
+          <Archived />
         </div>
       </Column>
     </>
+  )
+}
+
+function Archived() {
+  const { data } = useArchivedHouses()
+  const restore = useArchiveHouse()
+  if (!data?.length) return null
+  return (
+    <section className="mt-10">
+      <h2 className="font-extrabold">Archived</h2>
+      <ul className="mt-2 divide-y divide-line">
+        {data.map((h) => (
+          <li key={h.id} className="flex items-center justify-between gap-4 py-2">
+            <span className="min-w-0 truncate">{h.name}</span>
+            <Button variant="plain" className="min-h-11 shrink-0 px-5" busy={restore.isPending && restore.variables.id === h.id} onClick={() => restore.mutate({ id: h.id, restore: true })}>
+              Restore
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

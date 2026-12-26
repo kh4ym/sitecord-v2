@@ -166,7 +166,7 @@ function Director() {
 
     // Text sits left and the object right; on narrow screens the object goes on top.
     const stacked = size.width < 1024
-    const [cx, cy, regionW, regionH] = stacked ? [0.5, 0.28, 0.96, 0.38] : [0.745, 0.54, 0.5, 0.86]
+    const [cx, cy, regionW, regionH] = stacked ? [0.5, 0.262, 0.92, 0.35] : [0.745, 0.54, 0.5, 0.86]
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
     const reach = Math.min(half * regionH, half * regionW * (size.width / size.height))
     const [ax, az] = PLACES[a.place]
