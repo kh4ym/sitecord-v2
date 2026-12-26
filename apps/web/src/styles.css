@@ -257,120 +257,84 @@
   }
 }
 
-/* The opening, in index.html so it shows before the app has loaded. Only transform and opacity move:
+/* The opening, in index.html so it shows before the app has loaded: the name on the opposite theme, which then
+   flies past as the page turns from dark to light, or light to dark. Only transform and opacity move, because
    those keep running smoothly while the device is busy starting everything else. */
 #intro {
   display: none;
 }
 [data-intro] #intro {
-  display: block;
   position: fixed;
   inset: 0;
   z-index: 60;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  color: #f6f4ef;
+  background: radial-gradient(70% 60% at 50% 50%, #16236f, transparent), #0b0c14;
+}
+[data-theme='dark'][data-intro] #intro {
+  color: #111111;
+  background: radial-gradient(70% 60% at 50% 50%, #cbd6ff, transparent), #f4f2ee;
+}
+#intro svg {
+  display: block;
+  width: min(62vw, 34rem);
+  fill: currentColor;
+  /* Drifts closer for as long as loading takes, so it never looks stuck. */
+  animation:
+    appear 0.7s ease-out backwards,
+    drift 9s cubic-bezier(0.1, 0.6, 0.3, 1) both;
+}
+[data-intro='open'] #intro {
   pointer-events: none;
+  animation: fade 1s ease-in-out 0.1s both;
 }
-[data-intro='play'] #intro {
-  pointer-events: auto;
+[data-intro='open'] #intro div {
+  animation: fly 1s cubic-bezier(0.6, 0, 0.8, 0.5) both;
 }
-#intro .cover {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(60% 60% at 50% 55%, #cbd6ff, transparent), var(--color-canvas);
-  transition: opacity 0.9s ease;
-}
-[data-theme='dark'] #intro .cover {
-  background: radial-gradient(60% 60% at 50% 55%, #16236f, transparent), var(--color-canvas);
-}
-/* Rests where the 3D house will stand (see Stage.tsx), and starts out in the middle of the screen. */
-.tiny-house {
-  --x: 50vw;
-  --y: 26.2svh;
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: 24em;
-  height: 16.2em;
-  margin: -8.1em 0 0 -12em;
-  font-size: min(2.6vw, 1.5svh);
-  transition:
-    transform 1.1s var(--ease-out),
-    opacity 0.45s ease;
-}
-@media (width >= 64rem) {
-  .tiny-house {
-    --grow: 1.7;
-    --x: 74.5vw;
-    --y: 52svh;
-    font-size: min(1.15vw, 2.4svh);
-  }
-  .tiny-house:lang(ur) {
-    --x: 23.2vw;
-  }
-}
-[data-intro='play'] .tiny-house {
-  transform: translate(calc(50vw - var(--x)), calc(50svh - var(--y))) scale(var(--grow, 1.2));
-}
-:is([data-intro='open'], [data-intro='done']) .cover,
-[data-intro='done'] .tiny-house {
-  opacity: 0;
-}
-[data-intro='done'] .tiny-house {
-  transform: scale(1.08);
+/* The words wait for the name to clear. */
+[data-intro] .rise {
+  animation-delay: calc(0.45s + var(--i, 0) * 80ms);
 }
 [data-intro='play'] .rise {
   animation-play-state: paused;
 }
-.tiny-house > * {
-  position: absolute;
-  border-radius: 0.12em;
-}
-/* The plan, there from the first moment. */
-.tiny-house b {
-  inset: 5.6em 0.4em 0.8em;
-  border: 2px solid var(--color-accent);
-  opacity: 0.55;
-}
-.tiny-house i {
-  animation: lay 0.5s cubic-bezier(0.25, 1.25, 0.4, 1) var(--at) backwards;
-}
-.tiny-house .brick {
-  background: #b0643f;
-}
-.tiny-house .brick:nth-of-type(3n) {
-  background: #a1573a;
-}
-.tiny-house .brick:nth-of-type(5n) {
-  background: #bd7350;
-}
-.tiny-house .slab {
-  background: #dedbd4;
-  box-shadow: 0 0.1em 0.5em rgb(23 30 74 / 0.18);
-}
-[data-theme='dark'] .tiny-house .slab {
-  background: #a9abb8;
-}
-.tiny-house .door {
-  background: #6d4a35;
-}
-.tiny-house .window {
-  background: #ffc48a;
-}
-/* If loading takes longer than the building, the lights come and go. */
-.tiny-house .window {
-  animation:
-    lay 0.5s cubic-bezier(0.25, 1.25, 0.4, 1) var(--at) backwards,
-    glow 1.8s ease-in-out calc(var(--at) + 0.9s) infinite alternate;
-}
-@keyframes lay {
+@keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(-3.5em) rotate(-5deg);
   }
 }
-@keyframes glow {
-  to {
-    opacity: 0.35;
+@keyframes drift {
+  from {
+    transform: scale(0.86);
   }
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes fly {
+  60%,
+  100% {
+    opacity: 0;
+  }
+  100% {
+    transform: scale(7);
+  }
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The 3D scene eases in whenever it is ready. */
+.backdrop canvas {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.backdrop.ready canvas {
+  opacity: 1;
 }
 
 .range {

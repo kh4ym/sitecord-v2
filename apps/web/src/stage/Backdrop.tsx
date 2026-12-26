@@ -1,5 +1,5 @@
-import { sceneReady } from '../lib/intro.ts'
-import { Component, Suspense, lazy, type ReactNode } from 'react'
+import { sceneReady, whenSceneReady } from '../lib/intro.ts'
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 
 // The words come first: the 3D scene starts loading once the page has settled.
 const settled = new Promise<void>((ok) => ('requestIdleCallback' in window ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 300)))
@@ -30,8 +30,10 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 /** Sits behind every page. Without 3D support a soft gradient stands in. */
 export function Backdrop() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => void whenSceneReady.then(() => setReady(true)), [])
   return (
-    <div aria-hidden className="backdrop">
+    <div aria-hidden className={ready ? 'backdrop ready' : 'backdrop'}>
       {supported && (
         <Quiet>
           <Suspense fallback={null}>

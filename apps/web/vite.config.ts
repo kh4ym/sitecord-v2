@@ -4,7 +4,6 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { INTRO } from './src/intro-house.ts'
 
 /** Tells the background worker which files make up the app, so it can open without a signal. */
 function offlineFiles(): Plugin {
@@ -24,11 +23,8 @@ function offlineFiles(): Plugin {
   }
 }
 
-/** Puts the opening animation in the page itself. */
-const intro: Plugin = { name: 'intro', transformIndexHtml: (html) => html.replace('<!--intro-->', INTRO) }
-
 export default defineConfig({
-  plugins: [intro, react(), tailwindcss(), offlineFiles()],
+  plugins: [react(), tailwindcss(), offlineFiles()],
   build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 1000 }, // three.js is large, but loads on its own after the page
   server: {
     port: 5180,
