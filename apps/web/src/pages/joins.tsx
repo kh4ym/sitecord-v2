@@ -1,13 +1,13 @@
 import { t, tw } from '../lib/lang.ts'
-import { ROLE_LABELS, type Join } from '@sitecord/shared'
+import { ROLE_LABELS, type Join, type StayAs } from '@sitecord/shared'
 import { useMyJoins, useSend } from '../lib/queries.ts'
 import { Button } from '../ui/basics.tsx'
 import { SendProblem } from '../ui/page.tsx'
 
 /** Yes and No for one person joining, from whichever side has to answer. */
-export function JoinAnswer({ join, yes, no }: { join: Join; yes?: string; no: string }) {
+export function JoinAnswer({ join, yes, no, stayAs }: { join: Join; yes?: string; no: string; stayAs?: StayAs }) {
   const send = useSend()
-  const answer = (accept: boolean) => send.mutate({ path: `/joins/${join.id}/answer`, body: { accept } })
+  const answer = (accept: boolean) => send.mutate({ path: `/joins/${join.id}/answer`, body: { accept, role: join.role, stayAs } })
   return (
     <div className="mt-3">
       <div className="flex gap-2">
@@ -33,7 +33,7 @@ export function MyJoins() {
     <ul className="mb-4 flex flex-col gap-4">
       {data.map((j) => (
         <li key={j.id} className="glass rise p-6">
-          <p className="text-sm font-bold text-ink-2">{j.awaiting === 'PERSON' ? t('You are invited') : t('Waiting for the owner')}</p>
+          <p className="text-sm font-bold text-ink-2">{j.awaiting === 'PERSON' ? t('You are invited') : j.role === 'OWNER' ? t('Waiting for them to answer.') : t('Waiting for the owner')}</p>
           <p className="text-lg font-extrabold">
             {t('{house}, as {~role}', { house: j.houseName, role: ROLE_LABELS[j.role] })}
           </p>

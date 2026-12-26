@@ -10,7 +10,7 @@ import { notify, trim } from '../realtime/notify.ts'
 // bigint columns arrive as text; as doubles they stay exact far beyond any house's budget.
 export const SUMMARY = `SELECT h.id, h.name, h.area, h.city, h.width_ft AS "widthFt", h.depth_ft AS "depthFt", h.floors,
   h.stage_index AS "stageIndex", h.stage_progress AS "stageProgress", h.percent,
-  h.start_set AS "startSet", h.setup_hidden AS "setupHidden", h.budget_paisa::float8 AS "budgetPaisa",
+  h.start_set AS "startSet", h.setup_hidden AS "setupHidden", h.for_client AS "forClient", h.skip_inspector AS "skipInspector", h.budget_paisa::float8 AS "budgetPaisa",
   CASE WHEN h.site_lat IS NULL THEN NULL ELSE json_build_object('lat', h.site_lat, 'lng', h.site_lng) END AS site, m.role
   FROM houses h JOIN house_members m ON m.house_id = h.id AND m.user_id = $1 AND m.removed_at IS NULL
   WHERE h.archived_at IS NULL`

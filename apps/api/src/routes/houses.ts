@@ -27,9 +27,9 @@ houseRoutes.post('/', rateLimit(40, 60 * 60_000), async (req, res) => {
   await db.tx(async (q) => {
     // The app chooses the id, so sending the same form twice can't create two houses.
     const [created] = await q(
-      `INSERT INTO houses (id, name, area, city, width_ft, depth_ft, floors) VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO houses (id, name, area, city, width_ft, depth_ft, floors, for_client) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (id) DO NOTHING RETURNING id`,
-      [h.id, h.name || defaultHouseName(h.widthFt, h.depthFt, h.city), h.area, h.city, h.widthFt, h.depthFt, h.floors],
+      [h.id, h.name || defaultHouseName(h.widthFt, h.depthFt, h.city), h.area, h.city, h.widthFt, h.depthFt, h.floors, h.forClient],
     )
     if (created) {
       await q("INSERT INTO house_members (house_id, user_id, role) VALUES ($1, $2, 'OWNER')", [h.id, user.id])
@@ -68,7 +68,6 @@ houseRoutes.patch('/:houseId', async (req, res) => {
     const floors = change.floors ?? h.floors
     const stage = change.startStage ?? h.stageIndex
     if (!canChangeFloors(h.stageIndex, h.floors, floors)) throw invalid('floors', 'The build has gone too far to change the number of floors')
-    if (change.startStage !== undefined && h.startSet) throw conflict('The starting point is already recorded. Progress is updated from Build.')
     if (stage > floors + 3) throw invalid('startStage', 'That stage does not exist for this house')
 
     const columns: Record<string, unknown> = {
@@ -80,6 +79,7 @@ houseRoutes.patch('/:houseId', async (req, res) => {
       floors: change.floors,
       budget_paisa: change.budgetPaisa,
       setup_hidden: change.setupHidden,
+      skip_inspector: change.skipInspector,
       ...(change.site !== undefined && { site_lat: change.site?.lat ?? null, site_lng: change.site?.lng ?? null }),
       ...(change.startStage !== undefined && { start_set: true }),
     }
@@ -91,7 +91,7 @@ houseRoutes.patch('/:houseId', async (req, res) => {
     }
     if (change.startStage !== undefined) await startFrom(q, h.id, floors, change.startStage)
     const budget = change.budgetPaisa !== undefined && change.budgetPaisa !== h.budgetPaisa
-    await happened(q, { houseId: h.id, actorId: user.id, money: budget, text: budget ? { t: '{name} set the budget to {#money}', p: { name: user.name, money: change.budgetPaisa! } } : { t: '{name} updated the house details', p: { name: user.name } } })
+    await happened(q, { houseId: h.id, actorId: user.id, money: budget, text: budget ? { t: '{name} set the budget to {#money}', p: { name: user.name, money: change.budgetPaisa! } } : { t: change.skipInspector ? '{name} chose to build without an inspector' : '{name} updated the house details', p: { name: user.name } } })
   })
   res.json(await fullHouse(req))
 })

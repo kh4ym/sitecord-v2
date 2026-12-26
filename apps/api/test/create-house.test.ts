@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, test } from 'node:test'
-import { formatMoney, parseLocation, parseMoney } from '@sitecord/shared'
+import { formatMoney, parseLocation, parseMoney, type Task } from '@sitecord/shared'
 import { boot } from './helpers.ts'
 
 const { browser, stop } = await boot()
@@ -47,7 +47,14 @@ test('setup can be filled in one step at a time', async () => {
   assert.deepEqual((await patch({ site: { lat: 31.47, lng: 74.4 } })).body.site, { lat: 31.47, lng: 74.4 })
   assert.equal((await patch({ startStage: 8 })).status, 400)
   assert.equal((await patch({ startStage: 3 })).body.stageIndex, 3)
-  assert.equal((await patch({ startStage: 1 })).status, 409, 'the starting point is set once')
+  assert.equal((await patch({ startStage: 1 })).body.stageIndex, 1, 'a wrong starting point can be corrected')
+  const tasks = async () => (await b.send('GET', `/houses/${id}/work`)).body.tasks as Task[]
+  const walls = (await tasks()).find((t) => t.stage === 'floor-0' && t.title === 'Brick walls')!
+  await b.send('PATCH', `/houses/${id}/tasks/${walls.id}`, { done: true })
+  await patch({ startStage: 2 })
+  await patch({ startStage: 0 })
+  assert.deepEqual((await tasks()).filter((t) => t.done).map((t) => t.id), [walls.id], 'work someone ticked is never undone')
+  assert.equal((await patch({ startStage: 3 })).body.stageIndex, 3)
   assert.equal((await patch({ floors: 1 })).status, 400, 'the first floor is already going up')
   assert.equal((await patch({ floors: 3 })).body.floors, 3)
   assert.equal((await patch({ site: null })).body.site, null)

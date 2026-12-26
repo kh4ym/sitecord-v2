@@ -9,7 +9,7 @@ import { Button, Field } from '../ui/basics.tsx'
 import { Problem } from '../ui/controls.tsx'
 import { PlotPicker } from '../ui/PlotPicker.tsx'
 import { showHouse } from './Houses.tsx'
-import { BudgetForm, SiteForm } from './Setup.tsx'
+import { BudgetForm, SiteForm, StartForm } from './Setup.tsx'
 
 export function Details() {
   const h = useCurrentHouse()
@@ -21,6 +21,14 @@ export function Details() {
       <div className="mt-7 flex flex-col gap-4">
         <Section house={h} title={t('Name and place')}>{(p) => <PlaceForm {...p} />}</Section>
         <Section house={h} title={t('Plot and floors')}>{(p) => <ShapeForm {...p} />}</Section>
+        <Section house={h} title={t('Progress so far')}>
+          {(p) => (
+            <>
+              <p className="mb-4 text-ink-2">{t('Everything before this counts as done. Steps people ticked themselves stay as they are.')}</p>
+              <StartForm {...p} />
+            </>
+          )}
+        </Section>
         <Section house={h} title={t('Budget')}>{(p) => <BudgetForm {...p} />}</Section>
         <Section house={h} title={t('Site location')}>{(p) => <SiteForm {...p} />}</Section>
         <Archive house={h} />

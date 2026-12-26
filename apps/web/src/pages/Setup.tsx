@@ -88,7 +88,7 @@ export function SiteForm({ house, save, busy }: StepProps) {
   )
 }
 
-function StartForm({ house, save, busy }: StepProps) {
+export function StartForm({ house, save, busy }: StepProps) {
   const [stage, setStageIndex] = useState(house.stageIndex)
   return (
     <div className="flex flex-col gap-4">

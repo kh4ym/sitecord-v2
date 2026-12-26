@@ -2,11 +2,12 @@ import { list, money, t, tm, tw } from '../lib/lang.ts'
 import { REQUEST_KINDS, can, parseMoney, requestSchema, type House, type RequestDetail, type RequestKind, type RequestSummary } from '@sitecord/shared'
 import { ChevronRight, MessageCircle, Send } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { timeAgo } from '../lib/format.ts'
 import { useNotifications, useRequest, useRequests, useSend } from '../lib/queries.ts'
 import { Column, useCurrentHouse } from '../Shell.tsx'
 import { showScene } from '../stage/store.ts'
-import { Button, Field, LoadError, Skeleton, cn } from '../ui/basics.tsx'
+import { Button, Field, LoadError, Skeleton, cn, pill } from '../ui/basics.tsx'
 import { Choice } from '../ui/controls.tsx'
 import { Card, SendProblem, TextArea, Title, useNewId, usePanel } from '../ui/page.tsx'
 import { problemsIn, placeholders } from '../lib/check.ts'
@@ -162,9 +163,16 @@ function Decide({ house, request: r }: { house: House; request: RequestDetail })
   const owner = can(house.role, 'decide')
   if (r.status !== 'OPEN')
     return (
-      <p className="flex items-center gap-3 rounded-3xl bg-sunken px-4 py-3">
-        <Badge status={r.status} /> {t(r.status === 'DONE' ? '{name} closed this' : '{name} decided this', { name: r.decidedBy ?? '' })}
-      </p>
+      <div className="flex flex-col gap-2">
+        <p className="flex items-center gap-3 rounded-3xl bg-sunken px-4 py-3">
+          <Badge status={r.status} /> {t(r.status === 'DONE' ? '{name} closed this' : '{name} decided this', { name: r.decidedBy ?? '' })}
+        </p>
+        {r.status === 'APPROVED' && r.amountPaisa !== null && (
+          <Link to={`/h/${house.id}/money`} className={pill('plain')}>
+            {t('See it in Money')}
+          </Link>
+        )}
+      </div>
     )
   if (r.kind === 'APPROVAL' ? !owner : !owner && !r.mine) return r.kind === 'APPROVAL' ? <p className="rounded-3xl bg-sunken px-4 py-3 text-ink-2">{t('Waiting for the owner to decide.')}</p> : null
   return (

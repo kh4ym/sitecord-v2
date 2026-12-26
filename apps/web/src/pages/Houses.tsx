@@ -4,10 +4,11 @@ import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { MyJoins } from './joins.tsx'
-import { useArchiveHouse, useArchivedHouses, useHouses, useMe } from '../lib/queries.ts'
+import { Welcome } from './Welcome.tsx'
+import { useArchiveHouse, useArchivedHouses, useHouses, useMe, useMyJoins } from '../lib/queries.ts'
 import { SAMPLE_HOUSE, showScene } from '../stage/store.ts'
 import { AppNav, Column } from '../Shell.tsx'
-import { Button, LoadError, Message, Progress, Skeleton, cn, pill } from '../ui/basics.tsx'
+import { Button, LoadError, Progress, Skeleton, cn, pill } from '../ui/basics.tsx'
 
 export const showHouse = (h: HouseSummary) => ({
   shape: { widthFt: h.widthFt, depthFt: h.depthFt, floors: h.floors },
@@ -18,6 +19,7 @@ export const showHouse = (h: HouseSummary) => ({
 export function Houses() {
   const { data: me } = useMe()
   const { data, error, refetch } = useHouses()
+  const { data: joins } = useMyJoins()
   const [seen, setSeen] = useState(0)
   const house = data?.[seen]
   // The 3D scene rebuilds itself into whichever house is pointed at.
@@ -37,16 +39,8 @@ export function Houses() {
           ) : !data ? (
             <Skeleton className="h-64" />
           ) : data.length === 0 ? (
-            <Message
-              title={t('Add your first house')}
-              action={
-                <Link to="/new" className={pill('primary')}>
-                  <Plus size={18} aria-hidden /> {t('Add a house')}
-                </Link>
-              }
-            >
-              {t('Choose the plot and the floors, and watch it take shape. If someone is adding you to theirs, it will appear here by itself.')}
-            </Message>
+            // Someone already joining a house doesn't need to be asked why they came.
+            !joins?.length && <Welcome />
           ) : (
             <ul className="flex flex-col gap-4">
               {data.map((h, i) => {
@@ -56,7 +50,7 @@ export function Houses() {
                     <Link to={`/h/${h.id}`} onPointerEnter={() => setSeen(i)} onFocus={() => setSeen(i)} className={cn('glass group block p-6 transition duration-700 ease-out', i !== seen && 'lg:opacity-80')}>
                       <span className="flex items-end justify-between gap-4">
                         <span className="min-w-0">
-                          <span className="text-sm font-bold text-ink-2">{tw(ROLE_LABELS[h.role])}</span>
+                          <span className="text-sm font-bold text-ink-2">{h.forClient ? t('Setting it up') : tw(ROLE_LABELS[h.role])}</span>
                           <span className="display block truncate py-1 text-3xl" dir="auto" lang={scriptOf(h.name)}>{h.name}</span>
                           <span className="block truncate text-ink-2">
                             {list([tw(stagesFor(h.floors)[h.stageIndex]!), tw(h.city)])}

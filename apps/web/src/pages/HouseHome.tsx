@@ -1,6 +1,6 @@
 import { list, scriptOf, t, tm, tw } from '../lib/lang.ts'
 import { can, stagesFor, type House } from '@sitecord/shared'
-import { Camera, ChevronRight, MessageCircle, ReceiptText, UserPlus } from 'lucide-react'
+import { Camera, ChevronRight, MessageCircle, ReceiptText, Send, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { timeAgo } from '../lib/format.ts'
@@ -12,15 +12,21 @@ import { Card, Title } from '../ui/page.tsx'
 import { plotText } from '../lib/house.ts'
 import { Pending } from '../ui/Pending.tsx'
 import { showHouse } from './Houses.tsx'
+import { ownCosts } from './Money.tsx'
 import { Setup } from './Setup.tsx'
 
 /** The four everyday actions, less any this person's role doesn't have. */
-const actionsFor = (h: House) => [
-  ...(can(h.role, 'doWork') ? [{ to: 'build?new=1', label: t('Add an update'), icon: Camera }] : []),
-  ...(can(h.role, 'addCost') ? [{ to: 'money?new=1', label: t('Add a cost'), icon: ReceiptText }] : []),
-  { to: 'requests?new=1', label: t('Ask something'), icon: MessageCircle },
-  ...(can(h.role, 'managePeople') ? [{ to: 'people?invite=1', label: t('Invite someone'), icon: UserPlus }] : []),
-]
+const actionsFor = (h: House) => {
+  const alone = can(h.role, 'managePeople') && !h.forClient && h.percent < 100 && !h.members.some((m) => m.role === 'CONTRACTOR')
+  return [
+    // Costs and updates are mostly the contractor's job, so an owner without one starts there.
+    ...(alone ? [{ to: 'people?invite=CONTRACTOR', label: t('Invite your contractor'), icon: UserPlus }] : []),
+    ...(can(h.role, 'doWork') ? [{ to: 'build?new=1', label: t('Add an update'), icon: Camera }] : []),
+    ...(can(h.role, 'addCost') ? [{ to: 'money?new=1', label: ownCosts(h) ? t('Add a cost you paid') : t('Add a cost'), icon: ReceiptText }] : []),
+    { to: 'requests?new=1', label: t('Ask something'), icon: MessageCircle },
+    ...(can(h.role, 'managePeople') && !alone ? [{ to: 'people?invite=1', label: t('Invite someone'), icon: UserPlus }] : []),
+  ]
+}
 
 export function HouseHome() {
   const h = useCurrentHouse()
@@ -58,6 +64,14 @@ export function HouseHome() {
         </Link>
       </Card>
 
+      {h.forClient && owner && (
+        <Card title={t('Send this house to its owner')}>
+          <p className="text-ink-2">{t('You set it up for them. Once they join, the house and its money are theirs to decide.')}</p>
+          <Link to="people?invite=OWNER" className={pill('primary', 'mt-4 w-full')}>
+            <Send size={18} aria-hidden className="rtl:-scale-x-100" /> {t('Send the link')}
+          </Link>
+        </Card>
+      )}
       <Pending houseId={h.id} />
 
       <nav aria-label={t('Actions')} className="rise mt-4 grid grid-cols-2 gap-3">

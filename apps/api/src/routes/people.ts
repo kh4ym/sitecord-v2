@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Router } from 'express'
-import { ROLE_LABELS, can, englishCity, inspectorSchema, inviteSchema, type Inspector, type InspectorProfile, type InviteInfo, type InvitedRole, type Join } from '@sitecord/shared'
+import { ROLES, ROLE_LABELS, STAY_AS, can, englishCity, inspectorSchema, inviteSchema, type Inspector, type InspectorProfile, type InviteInfo, type Join, type Key, type Role } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db, type Query } from '../db/index.ts'
@@ -18,11 +18,29 @@ export const peopleRoutes = Router()
 const JOINS = `SELECT j.id, j.house_id AS "houseId", h.name AS "houseName", h.city, u.name AS person, j.role, j.awaiting, j.note, j.created_at AS "createdAt"
   FROM joins j JOIN houses h ON h.id = j.house_id AND h.archived_at IS NULL JOIN users u ON u.id = j.user_id WHERE j.status = 'PENDING'`
 
-/** Refuses people who can't take this role here. Inspectors must never have been part of the building team. */
-async function checkCanJoin(q: Query, houseId: string, userId: string, role: InvitedRole) {
-  const [past] = await q('SELECT role, removed_at FROM house_members WHERE house_id = $1 AND user_id = $2', [houseId, userId])
-  if (past && !past.removed_at) throw conflict('Already part of this house')
-  if (past && (past.role === 'INSPECTOR') !== (role === 'INSPECTOR')) throw conflict('An inspector has to be independent, so nobody can both build and inspect the same house')
+// What someone did decides whether they can inspect, not the role they were once given by mistake.
+// This is read from the permanent history, which nobody can tidy up afterwards.
+const BUILT: Key[] = ['{name} added the house', '{name} handed the house to {person}', '{name} posted an update. {note}', '{name} posted an update. Finished: {$steps}', '{name} posted new photos', '{name} finished: {$steps}', '{name} added a cost: {what}, {#money}']
+const INSPECTED: Key[] = ['{name} checked and passed: {$steps}', '{name} asked for a fix: {$steps}. {note}']
+
+/** Refuses people who can't take this role here. Inspectors must never have worked on the house. */
+async function checkCanJoin(q: Query, houseId: string, userId: string, role: Role) {
+  const [now] = await q('SELECT role FROM house_members WHERE house_id = $1 AND user_id = $2 AND removed_at IS NULL', [houseId, userId])
+  // Someone already helping on the house can still become its owner.
+  if (now && (role !== 'OWNER' || now.role === 'OWNER')) throw conflict('Already part of this house')
+  const [did] = await q("SELECT 1 FROM events WHERE house_id = $1 AND actor_id = $2 AND ((msg IS NULL AND $4) OR msg->>'t' = ANY($3)) LIMIT 1", [houseId, userId, role === 'INSPECTOR' ? BUILT : INSPECTED, role === 'INSPECTOR'])
+  if (did) throw conflict('An inspector has to be independent, so nobody can both build and inspect the same house')
+}
+
+/** Gives the house to its real owner. Whoever set it up stays on in the role they chose. */
+async function handOver(q: Query, houseId: string, from: { id: string; name: string }, to: { id: string; name: string }, stayAs: Role) {
+  await q('UPDATE house_members SET role = $3 WHERE house_id = $1 AND user_id = $2', [houseId, from.id, stayAs])
+  // A contractor's own costs were never approved by anyone else, so the new owner decides them.
+  if (stayAs !== 'LOCAL_REP') await q("UPDATE costs SET status = 'PENDING', decided_by = NULL, decided_at = NULL WHERE house_id = $1 AND added_by = $2 AND decided_by = $2 AND status = 'APPROVED'", [houseId, from.id])
+  await q('UPDATE houses SET for_client = false WHERE id = $1', [houseId])
+  await q("DELETE FROM invites WHERE house_id = $1 AND role = 'OWNER'", [houseId])
+  await q("UPDATE joins SET status = 'DECLINED' WHERE house_id = $1 AND role = 'OWNER' AND status = 'PENDING'", [houseId])
+  await happened(q, { houseId, actorId: from.id, text: { t: '{name} handed the house to {person}', p: { name: from.name, person: to.name } } })
 }
 
 housePeopleRoutes.post('/invites', async (req, res) => {
@@ -60,8 +78,9 @@ peopleRoutes.post('/invites/:token/join', inviteLimit, async (req, res) => {
   const user = currentUser(req)
   await db.tx(async (q) => {
     const i = await findInvite(q, String(req.params.token))
+    await q('SELECT 1 FROM houses WHERE id = $1 FOR UPDATE', [i.houseId])
     await checkCanJoin(q, i.houseId, user.id, i.role)
-    const made = await q("INSERT INTO joins (house_id, user_id, role, awaiting) VALUES ($1, $2, $3, 'OWNER') ON CONFLICT (house_id, user_id) WHERE status = 'PENDING' DO NOTHING RETURNING id", [i.houseId, user.id, i.role])
+    const made = await q("INSERT INTO joins (house_id, user_id, role, awaiting) VALUES ($1, $2, $3, 'OWNER') ON CONFLICT (house_id, user_id) WHERE status = 'PENDING' DO UPDATE SET role = EXCLUDED.role, awaiting = 'OWNER' WHERE joins.role <> EXCLUDED.role RETURNING id", [i.houseId, user.id, i.role])
     if (!made.length) return
     await happened(q, { houseId: i.houseId, actorId: user.id, text: { t: '{name} asked to join as {~role}', p: { name: user.name, role: ROLE_LABELS[i.role] } }, tell: { who: 'managePeople', title: { t: '{name} wants to join', p: { name: user.name } }, body: { t: 'As {~role}', p: { role: ROLE_LABELS[i.role] } }, link: '/people' } })
   })
@@ -79,8 +98,10 @@ housePeopleRoutes.get('/joins', async (req, res) => {
 
 peopleRoutes.post('/joins/:joinId/answer', async (req, res) => {
   const user = currentUser(req)
-  const { accept } = parse(z.object({ accept: z.boolean() }), req.body)
+  const { accept, role, stayAs } = parse(z.object({ accept: z.boolean(), role: z.enum(ROLES).optional(), stayAs: z.enum(STAY_AS).default('CONTRACTOR') }), req.body)
   await db.tx(async (q) => {
+    // Answers for one house take turns, so it can never end up with two owners. The house is always locked before the request.
+    await q('SELECT 1 FROM houses WHERE id = (SELECT house_id FROM joins WHERE id = $1) FOR UPDATE', [idParam(req, 'joinId')])
     const [j] = await q("SELECT j.*, u.name AS person FROM joins j JOIN users u ON u.id = j.user_id WHERE j.id = $1 AND j.status = 'PENDING' FOR UPDATE OF j", [idParam(req, 'joinId')])
     if (!j) throw notFound('That has already been answered')
     const owner = (await membersOf(q, j.house_id)).find((m) => m.role === 'OWNER')
@@ -89,6 +110,8 @@ peopleRoutes.post('/joins/:joinId/answer', async (req, res) => {
     if (!isOwner && !isPerson) throw notFound('That has already been answered')
     // Only the side being asked can say yes. Either side can call it off.
     if (accept && !(j.awaiting === 'OWNER' ? isOwner : isPerson)) throw forbidden('The other person has to answer this')
+    // The yes has to be for the role on the screen. Giving a house away always names it.
+    if (accept && (role ?? (j.role === 'OWNER' ? null : j.role)) !== j.role) throw conflict('This request has just changed. Look at it again.')
     await q('UPDATE joins SET status = $2 WHERE id = $1', [j.id, accept ? 'APPROVED' : 'DECLINED'])
     if (accept) {
       await checkCanJoin(q, j.house_id, j.user_id, j.role)
@@ -97,9 +120,10 @@ peopleRoutes.post('/joins/:joinId/answer', async (req, res) => {
          ON CONFLICT (house_id, user_id) DO UPDATE SET role = EXCLUDED.role, joined_at = now(), removed_at = NULL`,
         [j.house_id, j.user_id, j.role],
       )
+      if (j.role === 'OWNER') await handOver(q, j.house_id, owner!, { id: j.user_id, name: j.person }, stayAs)
     }
     const other = isOwner && !isPerson ? j.user_id : owner!.id
-    await happened(q, { houseId: j.house_id, actorId: user.id, text: { t: accept ? '{name} joined as {~role}' : '{name} will not be joining as {~role}', p: { name: j.person, role: ROLE_LABELS[j.role as InvitedRole] } } })
+    if (!accept || j.role !== 'OWNER') await happened(q, { houseId: j.house_id, actorId: user.id, text: { t: accept ? '{name} joined as {~role}' : '{name} will not be joining as {~role}', p: { name: j.person, role: ROLE_LABELS[j.role as Role] } } })
     const [h] = await q('SELECT name FROM houses WHERE id = $1', [j.house_id])
     const inHouse = accept || other === owner!.id
     await notify(q, [other], {

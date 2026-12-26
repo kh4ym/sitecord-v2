@@ -1,12 +1,13 @@
 import { money, t, tw } from '../lib/lang.ts'
-import { INVITED_ROLES, ROLE_HINTS, ROLE_LABELS, can, type House, type Inspector, type InvitedRole, type Member } from '@sitecord/shared'
+import { INVITED_ROLES, ROLE_HINTS, ROLE_LABELS, STAY_AS, can, type House, type Inspector, type Join, type Member, type Role, type StayAs } from '@sitecord/shared'
 import { Copy, MessageCircle, Search, UserPlus } from 'lucide-react'
 import qrcode from 'qrcode-generator'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useHouseJoins, useInspectors, useMe, useSend } from '../lib/queries.ts'
 import { Column, useCurrentHouse } from '../Shell.tsx'
 import { HAT, showScene } from '../stage/store.ts'
 import { Avatar, Button, LoadError, Skeleton, pill } from '../ui/basics.tsx'
+import { Choice } from '../ui/controls.tsx'
 import { Card, SendProblem, TextArea, Title, usePanel } from '../ui/page.tsx'
 import { Panel } from '../ui/Panel.tsx'
 import { JoinAnswer } from './joins.tsx'
@@ -34,13 +35,17 @@ export function People() {
           </Button>
         </div>
       )}
-      {joins?.map((j) => (
+      {joins?.map((j) =>
+        j.role === 'OWNER' ? (
+          <HandOver key={j.id} house={h} join={j} />
+        ) : (
         <Card key={j.id}>
           <p className="font-extrabold">{t(j.awaiting === 'OWNER' ? '{name} wants to join' : 'You asked {name}', { name: j.person })}</p>
           <p className="text-ink-2">{j.awaiting === 'OWNER' ? t('As {~role}. Say yes only if you know them.', { role: ROLE_LABELS[j.role] }) : t('Waiting for them to answer.')}</p>
           {j.awaiting === 'OWNER' ? <JoinAnswer join={j} yes={t('Yes, add them')} no={t('No')} /> : <JoinAnswer join={j} no={t('Cancel')} />}
         </Card>
-      ))}
+        ),
+      )}
       <Card list>
         <ul onPointerLeave={() => setPicked(null)}>
           {members.map((m, i) => (
@@ -48,13 +53,26 @@ export function People() {
           ))}
         </ul>
       </Card>
-      <Panel open={!!inviting && owner} onClose={() => setInviting(null)} title={t('Invite someone')}>
-        <InvitePanel house={h} findInspector={() => setFinding('1')} />
+      <Panel open={!!inviting && owner} onClose={() => setInviting(null)} title={inviting === 'OWNER' ? t('Hand it to its owner') : t('Invite someone')}>
+        <InvitePanel house={h} start={inviting} findInspector={() => setFinding('1')} />
       </Panel>
       <Panel open={!!finding && owner} onClose={() => setFinding(null)} title={t('Find an inspector')}>
         <Directory house={h} close={() => setFinding(null)} />
       </Panel>
     </Column>
+  )
+}
+
+/** The real owner is asking for the house someone set up for them. */
+function HandOver({ house, join: j }: { house: House; join: Join }) {
+  const [stayAs, setStayAs] = useState<StayAs>(house.forClient ? 'CONTRACTOR' : 'LOCAL_REP')
+  return (
+    <Card>
+      <p className="font-extrabold">{t('{name} wants to join', { name: j.person })}</p>
+      <p className="mb-4 text-ink-2">{t('They will own this house and approve its costs. Say yes only if it is theirs.')}</p>
+      <Choice label={t('After that, you stay as')} value={stayAs} onChange={setStayAs} options={STAY_AS.map((value) => ({ value, label: tw(ROLE_LABELS[value]) }))} />
+      <JoinAnswer join={j} yes={t('Yes, hand it over')} no={t('No')} stayAs={stayAs} />
+    </Card>
   )
 }
 
@@ -102,13 +120,20 @@ function Person({ house, member: m, onPoint }: { house: House; member: Member; o
   )
 }
 
-function InvitePanel({ house, findInspector }: { house: House; findInspector: () => void }) {
+function InvitePanel({ house, start, findInspector }: { house: House; start: string | null; findInspector: () => void }) {
   const send = useSend<{ token: string }>()
-  const [role, setRole] = useState<InvitedRole | null>(null)
-  const choose = (r: InvitedRole) => {
+  const [role, setRole] = useState<Role | null>(null)
+  const choose = (r: Role) => {
     setRole(r)
     send.mutate({ path: `/houses/${house.id}/invites`, body: { role: r } })
   }
+  // A button that already says who to invite goes straight to the link.
+  const began = useRef(false)
+  useEffect(() => {
+    const asked = (['OWNER', ...INVITED_ROLES] as const).find((r) => r === start)
+    if (asked && !began.current) choose(asked)
+    began.current = true
+  }, [])
   if (role && send.data) return <ShareLink house={house} role={role} link={`${location.origin}/i/${send.data.token}`} back={() => setRole(null)} />
   return (
     <div className="flex flex-col gap-3">
@@ -125,12 +150,18 @@ function InvitePanel({ house, findInspector }: { house: House; findInspector: ()
       <Button variant="quiet" onClick={findInspector}>
         {t("Don't know an inspector? Find one")}
       </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-1 pt-3">
+        <p className="text-ink-2">{t('Setting this up for its owner?')}</p>
+        <Button variant="plain" className="min-h-11 px-5!" disabled={send.isPending} onClick={() => choose('OWNER')}>
+          {t('Hand it to its owner')}
+        </Button>
+      </div>
       <SendProblem error={send.error} />
     </div>
   )
 }
 
-function ShareLink({ house, role, link, back }: { house: House; role: InvitedRole; link: string; back: () => void }) {
+function ShareLink({ house, role, link, back }: { house: House; role: Role; link: string; back: () => void }) {
   const [copied, setCopied] = useState(false)
   const text = `${t('Join {house} on SiteCord as {~role}:', { house: house.name, role: ROLE_LABELS[role] })} ${link}`
   const copy = () =>
@@ -140,7 +171,7 @@ function ShareLink({ house, role, link, back }: { house: House; role: InvitedRol
     )
   return (
     <div className="flex flex-col gap-4">
-      <p className="px-1">{t('Send this link to your {~role}. They ask to join, and you say yes.', { role: ROLE_LABELS[role] })}</p>
+      <p className="px-1">{role === 'OWNER' ? t('Send this link to the owner. When they ask to join, say yes and the house becomes theirs.') : t('Send this link to your {~role}. They ask to join, and you say yes.', { role: ROLE_LABELS[role] })}</p>
       <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className={pill('primary')}>
         <MessageCircle size={19} aria-hidden /> {t('Send on WhatsApp')}
       </a>

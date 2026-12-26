@@ -101,9 +101,14 @@ docker compose exec app node apps/api/src/reset-password.ts person@example.com
 Four everyday actions, the same on a phone and a computer:
 
 - **Add an update**: photos, a line of text, and tick what got finished
-- **Add a cost**: an amount and a photo of the receipt. It counts once the owner approves it
+- **Add a cost**: an amount and a photo of the receipt. It counts once the owner approves it. Owners add only what they paid themselves
 - **Ask something**: a question, a yes or no, or a problem
 - **Invite someone**: a link, a WhatsApp message or a QR code, or pick an inspector from the list
+
+Every account is the same. A role belongs to a house: whoever adds it owns it, and everyone else joins by link. A contractor can
+set a house up for a client and hand it over; the new owner then decides the costs the contractor added.
+
+Mistakes can be put right: a cost until it is approved, an update for a day. History keeps a note that it changed.
 
 Home shows what needs you. Supervisors and inspectors never see money, contractors see only their own costs,
 and nobody can both build and inspect the same house. The history of a house can be added to but never changed.
@@ -117,4 +122,4 @@ The building steps are reminders in plain words, not engineering advice.
 - [x] 4. Costs with receipts and approval, requests, invites, inspector list
 - [x] 5. Working without a signal, Urdu, alerts while the app is closed
 - [x] 6. Security, accessibility and slow-phone testing, backups
-- [ ] 7. Deployment
+- [x] 7. Deployment

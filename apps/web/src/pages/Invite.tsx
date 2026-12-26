@@ -35,10 +35,10 @@ export function Invite({ token, signedIn }: { token: string; signedIn: boolean }
           <Skeleton className="h-60" />
         ) : (
           <>
-            <Title>{t('Join {house}', { house: data.houseName })}</Title>
+            <Title>{t(data.role === 'OWNER' ? 'Your house, {house}' : 'Join {house}', { house: data.houseName })}</Title>
             <Card className="mt-7 max-w-md">
               <p className="text-lg">
-                {t('{name} invites you as {~role}, in {$city}.', { name: data.invitedBy, role: ROLE_LABELS[data.role], city: data.city })}
+                {t(data.role === 'OWNER' ? '{name} set this house up for you, in {$city}.' : '{name} invites you as {~role}, in {$city}.', { name: data.invitedBy, role: ROLE_LABELS[data.role], city: data.city })}
               </p>
               <p className="mt-2 text-ink-2">{tw(ROLE_HINTS[data.role])}</p>
               <div className="mt-5 flex flex-col gap-2">

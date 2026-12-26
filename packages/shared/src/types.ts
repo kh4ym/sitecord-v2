@@ -1,6 +1,6 @@
 import type { Lang, Msg, Text } from './i18n.ts'
 import type { Location } from './location.ts'
-import type { InvitedRole, Role } from './roles.ts'
+import type { Role } from './roles.ts'
 import type { CostCategory, RequestKind } from './schemas.ts'
 
 export interface User {
@@ -27,6 +27,10 @@ export interface HouseSummary {
   budgetPaisa: number | null
   site: Location | null
   setupHidden: boolean
+  /** Added by a contractor who hasn't handed it to its owner yet. */
+  forClient: boolean
+  /** The owner chose to build without an inspector. */
+  skipInspector: boolean
   role: Role
 }
 
@@ -93,6 +97,9 @@ export interface Update {
   writtenAt: string | null
   photos: string[]
   createdAt: string
+  edited: boolean
+  /** Whether this person can still correct or remove it. */
+  changeable: boolean
 }
 export interface Work {
   tasks: Task[]
@@ -108,6 +115,9 @@ export interface Cost {
   spentOn: string
   status: Decision
   addedBy: string
+  mine: boolean
+  /** Why it was declined. */
+  note: string | null
   photos: string[]
 }
 export interface Money {
@@ -116,6 +126,8 @@ export interface Money {
   approvedPaisa: number
   pendingPaisa: number
   byCategory: { category: CostCategory; paisa: number }[]
+  /** Extra costs the owner agreed to that nobody has added yet. */
+  extras: { id: string; title: string; amountPaisa: number; author: string }[]
   costs: Cost[]
 }
 
@@ -145,7 +157,7 @@ export interface Join {
   houseName: string
   city: string
   person: string
-  role: InvitedRole
+  role: Role
   /** Who has to answer. */
   awaiting: 'OWNER' | 'PERSON'
   note: string | null
@@ -154,7 +166,7 @@ export interface Join {
 export interface InviteInfo {
   houseName: string
   city: string
-  role: InvitedRole
+  role: Role
   invitedBy: string
 }
 export interface InspectorProfile {

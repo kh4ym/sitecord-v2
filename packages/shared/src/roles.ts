@@ -5,6 +5,10 @@ export type Role = (typeof ROLES)[number]
 export type InvitedRole = Exclude<Role, 'OWNER'>
 export const INVITED_ROLES = ['CONTRACTOR', 'SUPERVISOR', 'LOCAL_REP', 'INSPECTOR'] as const satisfies readonly InvitedRole[]
 
+/** What someone can become after handing their house to its real owner. */
+export const STAY_AS = ['CONTRACTOR', 'SUPERVISOR', 'LOCAL_REP'] as const satisfies readonly InvitedRole[]
+export type StayAs = (typeof STAY_AS)[number]
+
 export const ROLE_LABELS: Record<Role, string> = {
   OWNER: 'Owner',
   LOCAL_REP: 'Family or friend nearby',
@@ -12,7 +16,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   SUPERVISOR: 'Site supervisor',
   INSPECTOR: 'Inspector',
 }
-export const ROLE_HINTS: Record<InvitedRole, string> = {
+export const ROLE_HINTS: Record<Role, string> = {
+  OWNER: 'Sees everything and has the final word on money.',
   CONTRACTOR: 'Posts updates and adds costs for the owner to approve. Never sees the budget.',
   SUPERVISOR: 'Posts updates from the site. Never sees money.',
   LOCAL_REP: 'Someone trusted near the site. Sees everything and can post photos, but cannot approve money.',

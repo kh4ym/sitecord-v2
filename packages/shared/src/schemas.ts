@@ -29,7 +29,7 @@ const houseFields = {
 }
 
 export const createHouseSchema = z
-  .object({ ...houseFields, id: z.uuid(), name: houseFields.name.default(''), area: houseFields.area.default('') })
+  .object({ ...houseFields, id: z.uuid(), name: houseFields.name.default(''), area: houseFields.area.default(''), /** Set up by a contractor, to be handed to its owner. */ forClient: z.boolean().default(false) })
   .superRefine((h, ctx) => {
     const problem = plotProblem(h.widthFt, h.depthFt)
     if (problem) ctx.addIssue({ code: 'custom', path: ['depthFt'], message: problem })
@@ -46,9 +46,10 @@ export const updateHouseSchema = z
     name: houseFields.name.min(1, 'Give the house a name'),
     budgetPaisa: z.int().min(MIN_BUDGET, 'Enter at least Rs 1 lakh').max(MAX_BUDGET, 'That is more than SiteCord can track'),
     site: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable(),
-    /** The stage being built when the house was added. Can be set once. */
+    /** How far the build had got before SiteCord. Steps people ticked themselves are never undone by it. */
     startStage: z.int().min(0).max(MAX_FLOORS + 3),
     setupHidden: z.boolean(),
+    skipInspector: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change')
@@ -70,6 +71,8 @@ export const updateSchema = z
   })
   .refine((u) => u.body || u.photoIds.length || u.taskIds.length, { path: ['body'], message: 'Add a photo, a note or a finished step' })
 export type UpdateInput = z.input<typeof updateSchema>
+/** Correcting an update: its words, not its photos or steps. */
+export const updateEditSchema = z.object({ body: z.string().trim().max(2000), workers: z.int().min(0).max(500).nullable() })
 
 export const taskSchema = z.object({ id: z.uuid(), stage: z.string().max(20), title: z.string().trim().min(2, 'Name the step').max(80) })
 export const checkSchema = z
@@ -78,13 +81,19 @@ export const checkSchema = z
 
 export const COST_CATEGORIES = { MATERIALS: 'Materials', LABOUR: 'Labour', CONTRACTOR: 'Contractor', OTHER: 'Other' } as const
 export type CostCategory = keyof typeof COST_CATEGORIES
-export const costSchema = z.object({
-  id: z.uuid(),
+const costFields = {
   what: z.string().trim().min(2, 'Say what it was for').max(120),
   category: z.enum(Object.keys(COST_CATEGORIES) as [CostCategory, ...CostCategory[]]),
   amountPaisa: amount,
   spentOn: z.iso.date('Choose the date'),
-  photoIds,
+}
+export const costSchema = z.object({ ...costFields, id: z.uuid(), photoIds, /** The agreed extra this pays for. */ requestId: z.uuid().nullable().default(null) })
+export const costEditSchema = z.object(costFields)
+export const decideSchema = z.object({
+  approve: z.boolean(),
+  /** The amount on the screen, so a cost that has just changed can't be approved by mistake. */
+  amountPaisa: z.number().optional(),
+  note: z.string().trim().max(500, 'Use 500 characters or fewer').default(''),
 })
 export type CostInput = z.input<typeof costSchema>
 
@@ -100,7 +109,7 @@ export const requestSchema = z.object({
 })
 export type RequestInput = z.input<typeof requestSchema>
 
-export const inviteSchema = z.object({ role: z.enum(INVITED_ROLES) })
+export const inviteSchema = z.object({ role: z.enum(['OWNER', ...INVITED_ROLES]) })
 export const inspectorSchema = z.object({
   city: z.string().trim().min(2, 'Enter your city').max(60).transform(englishCity),
   years: z.int().min(0).max(70),

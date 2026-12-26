@@ -1,5 +1,5 @@
 import express, { Router, type RequestHandler } from 'express'
-import { can, checkSchema, stageKeys, taskSchema, updateSchema, type Msg, type Task, type Text, type Update, type Work } from '@sitecord/shared'
+import { can, checkSchema, stageKeys, taskSchema, updateEditSchema, updateSchema, type Msg, type Task, type Text, type Update, type Work } from '@sitecord/shared'
 import { z } from 'zod'
 import { currentUser } from '../auth/sessions.ts'
 import { db, type Query } from '../db/index.ts'
@@ -11,7 +11,11 @@ import { syncProgress } from '../services/tasks.ts'
 
 export const workRoutes = Router({ mergeParams: true })
 
+/** Mistakes can be put right for a day. After that an update is part of the record. */
+const CHANGEABLE = "u.created_at > now() - interval '1 day'"
+
 workRoutes.get('/work', async (req, res) => {
+  const user = currentUser(req)
   const h = await houseFor(req, 'viewHouse')
   const tasks = await db.q<Task>(
     `SELECT t.id, t.stage, t.title, t.done_at IS NOT NULL AS done, d.name AS "doneBy", t.done_at AS "doneAt", t.needs_check AS "needsCheck",
@@ -21,9 +25,10 @@ workRoutes.get('/work', async (req, res) => {
     [h.id, stageKeys(h.floors)],
   )
   const updates = await db.q<Update>(
-    `SELECT u.id, a.name AS author, u.body, u.workers, u.finished, u.written_at AS "writtenAt", u.created_at AS "createdAt", ${photosOf('u', 'update_id')} AS photos
+    `SELECT u.id, a.name AS author, u.body, u.workers, u.finished, u.written_at AS "writtenAt", u.created_at AS "createdAt",
+       u.edited_at IS NOT NULL AS edited, u.author_id = $2 AND $3 AND ${CHANGEABLE} AS changeable, ${photosOf('u', 'update_id')} AS photos
      FROM updates u JOIN users a ON a.id = u.author_id WHERE u.house_id = $1 ORDER BY u.created_at DESC LIMIT 60`,
-    [h.id],
+    [h.id, user.id, can(h.role, 'doWork')],
   )
   res.json({ tasks, updates } satisfies Work)
 })
@@ -36,7 +41,6 @@ async function finish(q: Query, houseId: string, floors: number, userId: string,
      WHERE house_id = $2 AND id = ANY($3::uuid[]) AND removed_at IS NULL AND done_at IS NULL RETURNING title, needs_check`,
     [userId, houseId, ids],
   )
-  await q('UPDATE houses SET start_set = true WHERE id = $1', [houseId])
   await syncProgress(q, houseId, floors)
   return done
 }
@@ -72,6 +76,41 @@ workRoutes.post('/updates', async (req, res) => {
   res.status(201).json({ id: u.id })
 })
 
+/** An update this person wrote and may still change, locked until the transaction ends. */
+async function ownUpdate(q: Query, houseId: string, userId: string, id: string) {
+  const [u] = await q(`SELECT u.id, u.author_id, u.finished, ${CHANGEABLE} AS fresh, EXISTS (SELECT 1 FROM photos p WHERE p.update_id = u.id) AS pictured FROM updates u WHERE u.id = $1 AND u.house_id = $2 FOR UPDATE OF u`, [id, houseId])
+  if (!u) throw notFound('Update not found')
+  if (u.author_id !== userId) throw forbidden()
+  if (!u.fresh) throw conflict('An update can only be changed for a day after it is posted')
+  return u
+}
+
+workRoutes.patch('/updates/:updateId', async (req, res) => {
+  const user = currentUser(req)
+  const change = parse(updateEditSchema, req.body)
+  await db.tx(async (q) => {
+    const h = await houseFor(req, 'doWork', q)
+    const u = await ownUpdate(q, h.id, user.id, idParam(req, 'updateId'))
+    if (!change.body && !u.pictured && !u.finished.length) throw new HttpError(400, 'VALIDATION', 'Check the highlighted fields', { body: 'Add a photo, a note or a finished step' })
+    await q('UPDATE updates SET body = $2, workers = $3, edited_at = now() WHERE id = $1', [u.id, change.body, change.workers])
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} corrected an update', p: { name: user.name } } })
+  })
+  res.status(204).end()
+})
+
+/** The update and its photos go. Steps it finished stay as they are, and history says it was removed. */
+workRoutes.delete('/updates/:updateId', async (req, res) => {
+  const user = currentUser(req)
+  await db.tx(async (q) => {
+    const h = await houseFor(req, 'doWork', q)
+    const u = await ownUpdate(q, h.id, user.id, idParam(req, 'updateId'))
+    await q('DELETE FROM photos WHERE update_id = $1', [u.id])
+    await q('DELETE FROM updates WHERE id = $1', [u.id])
+    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} removed an update', p: { name: user.name } } })
+  })
+  res.status(204).end()
+})
+
 workRoutes.patch('/tasks/:taskId', async (req, res) => {
   const user = currentUser(req)
   const { done } = parse(z.object({ done: z.boolean() }), req.body)
@@ -82,12 +121,16 @@ workRoutes.patch('/tasks/:taskId', async (req, res) => {
     if (!!t.done_at === done) return
     if (done) {
       const toCheck = checkNeeded(await finish(q, h.id, h.floors, user.id, [idParam(req, 'taskId')]))
-      return happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} finished: {$steps}', p: { name: user.name, steps: t.title } }, tell: toCheck.length ? { who: 'check', title: { t: 'Ready for you to check' }, body: { t: '{$steps}', p: { steps: t.title } }, link: '/build' } : undefined })
+      const text: Msg = { t: '{name} finished: {$steps}', p: { name: user.name, steps: t.title } }
+      await happened(q, { houseId: h.id, actorId: user.id, text, tell: { who: 'viewBudget', title: text, link: '/build' } })
+      if (toCheck.length) await happened(q, { houseId: h.id, actorId: user.id, text: { t: 'Ready to be checked: {$steps}', p: { steps: toCheck } }, tell: { who: 'check', title: { t: 'Ready for you to check' }, body: { t: '{$steps}', p: { steps: toCheck } }, link: '/build' } })
+      return
     }
     if (t.passed) throw conflict('An inspector has passed this step, so it stays done')
     await q('UPDATE tasks SET done_at = NULL, done_by = NULL WHERE id = $1', [idParam(req, 'taskId')])
     await syncProgress(q, h.id, h.floors)
-    await happened(q, { houseId: h.id, actorId: user.id, text: { t: '{name} reopened: {$steps}', p: { name: user.name, steps: t.title } } })
+    const text: Msg = { t: '{name} reopened: {$steps}', p: { name: user.name, steps: t.title } }
+    await happened(q, { houseId: h.id, actorId: user.id, text, tell: { who: 'viewBudget', title: text, link: '/build' } })
   })
   res.status(204).end()
 })

@@ -16,9 +16,10 @@ export async function syncProgress(q: Query, houseId: string, floors: number): P
   await q('UPDATE houses SET stage_index = $2, stage_progress = $3, percent = $4 WHERE id = $1', [houseId, p.stageIndex, p.stageProgress, p.percent])
 }
 
-/** Marks everything before a stage as already done, plus the given share of the stage itself. */
+/** Marks everything before a stage as already done, plus the given share of the stage itself. Can be corrected later: only steps nobody ticked or checked are undone. */
 export async function startFrom(q: Query, houseId: string, floors: number, stageIndex: number, share = 0): Promise<void> {
   const keys = stageKeys(floors)
+  await q('UPDATE tasks SET done_at = NULL WHERE house_id = $1 AND stage = ANY($2) AND done_by IS NULL AND passed IS NULL', [houseId, keys.slice(stageIndex)])
   await q('UPDATE tasks SET done_at = now() WHERE house_id = $1 AND stage = ANY($2) AND done_at IS NULL', [houseId, keys.slice(0, stageIndex)])
   await q(
     `UPDATE tasks SET done_at = now() WHERE id IN (

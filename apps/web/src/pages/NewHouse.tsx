@@ -1,7 +1,7 @@
 import { t, tw } from '../lib/lang.ts'
 import { CITIES, createHouseSchema } from '@sitecord/shared'
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { nameFor } from '../lib/house.ts'
 import { useCreateHouse } from '../lib/queries.ts'
 import { MAX_STAGE, showScene, type HouseShape } from '../stage/store.ts'
@@ -15,6 +15,7 @@ const START: HouseShape = { widthFt: 35, depthFt: 65, floors: 2 }
 export function NewHouse() {
   const navigate = useNavigate()
   const create = useCreateHouse()
+  const forClient = useSearchParams()[0].has('client')
   const [id] = useState(() => crypto.randomUUID())
   const [shape, setShape] = useState(START)
   const [city, setCity] = useState('')
@@ -24,7 +25,7 @@ export function NewHouse() {
   // The finished house stands in the scene while it is being designed.
   useEffect(() => showScene('house', { shape: START, built: MAX_STAGE, highlight: false }), [])
 
-  const input = { id, ...shape, city, area, name }
+  const input = { id, ...shape, city, area, name, forClient }
   const checked = createHouseSchema.safeParse(input)
   const problems: Record<string, string> = { ...create.error?.fields }
   if (tried && !checked.success) for (const issue of checked.error.issues) problems[String(issue.path[0])] ??= tw(issue.message)
@@ -42,7 +43,7 @@ export function NewHouse() {
     <>
       <AppNav />
       <Column wide tight>
-        <h1 className="display rise text-4xl sm:text-6xl">{t('Shape your house')}</h1>
+        <h1 className="display rise text-4xl sm:text-6xl">{forClient ? t("Shape your client's house") : t('Shape your house')}</h1>
         <form onSubmit={submit} noValidate className="glass rise mt-4 flex max-w-xl flex-col gap-4 p-5 sm:mt-7 sm:gap-5 sm:p-7" style={{ '--i': 1 } as CSSProperties}>
           <p className="figure text-4xl sm:text-6xl" aria-live="polite">
             {(shape.widthFt * shape.depthFt).toLocaleString('en-IN')}
