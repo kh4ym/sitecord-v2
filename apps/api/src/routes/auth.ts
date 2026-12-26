@@ -22,7 +22,7 @@ function deviceName(agent = ''): string {
 
 async function announceSignIn(q: Query, userId: string, agent?: string) {
   const others = await q('SELECT 1 FROM sessions WHERE user_id = $1 AND expires_at > now() LIMIT 1', [userId])
-  if (others.length) await notify(q, [userId], { title: 'New sign-in to your account', body: `Signed in with ${deviceName(agent)}. If this wasn't you, tell us straight away.` })
+  if (others.length) await notify(q, [userId], { title: 'New sign-in to your account', body: `Signed in with ${deviceName(agent)}.` })
 }
 
 authRoutes.post('/register', limit, async (req, res) => {
