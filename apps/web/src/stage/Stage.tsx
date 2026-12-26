@@ -6,8 +6,7 @@ import { getLang, subscribeLang } from '../lib/lang.ts'
 import { hadIntro, introPlaying, sceneReady } from '../lib/intro.ts'
 import { getTheme, subscribeTheme } from '../lib/theme.ts'
 import { House } from './House.tsx'
-import { beCalm, damp, live } from './live.ts'
-import { Occlusion } from './occlusion.ts'
+import { damp, live, slowDown } from './live.ts'
 import { Hats, Materials, Phone } from './Props.tsx'
 import { silk, silkPlane } from './silk.ts'
 import { SCENES, getStage, subscribeStage, useStage } from './store.ts'
@@ -84,8 +83,9 @@ function At({ place, children }: { place: Place; children: ReactNode }) {
   useFrame((_, dt) => {
     const { at } = getStage()
     const near = SHOTS[Math.floor(at)]!.place === place || SHOTS[Math.ceil(at)]!.place === place
-    shown.current = damp(shown.current, near ? 1 : 0, near ? 3 : 2, dt)
-    const s = shown.current
+    const was = shown.current
+    const s = (shown.current = damp(was, near ? 1 : 0, near ? 3 : 2, dt))
+    if (Math.abs(s - was) > 0.0002 || s > 0.02 !== ref.current!.visible) live.moved = true
     ref.current!.visible = s > 0.02
     ref.current!.scale.setScalar(0.82 + 0.18 * s)
     ref.current!.position.y = (place === 'house' ? 0.5 : 0) - (1 - s) * 2
@@ -106,7 +106,7 @@ function Director() {
   const env = useMemo(() => studio(gl), [gl])
   const hand = useRef({ turn: 0, spin: 0, down: false, x: 0, px: 0, py: 0, sx: 0, sy: 0 })
   const cam = useRef<{ x: number; y: number; z: number; turn: number; rise: number; dist: number; radius: number; cx: number; cy: number } | null>(null)
-  const pace = useRef({ frames: 0, time: 0, dpr: Math.min(devicePixelRatio, touch ? 1.5 : 1.75) })
+  const pace = useRef({ gaps: [] as number[], time: 0, slow: 0, dpr: Math.min(devicePixelRatio, touch ? 1.5 : 1.75) })
   useStage((s) => s.at) // redraw on demand when motion is reduced
 
   useEffect(() => {
@@ -146,6 +146,8 @@ function Director() {
     }
   }, [invalidate])
 
+  const drawn = useRef(false)
+  const lit = useRef({ from: new THREE.Vector3(), at: new THREE.Vector3(), r: 0 })
   const last = useRef(getStage().at)
   const entrance = useRef({ t: hadIntro ? -0.25 : 1 }) // below 0 is a pause before it starts
   useFrame(({ clock }, dt) => {
@@ -154,17 +156,23 @@ function Director() {
     const time = live.still ? 12 : clock.elapsedTime
     live.dark = damp(live.dark, getTheme() === 'dark' ? 1 : 0, 3, dt)
 
-    // Drop the resolution if this device can't keep up.
+    // Watch how long a typical frame takes. One long gap is a hidden tab or a page loading, not a slow device.
     const p = pace.current
-    // If the lowest resolution is still a slideshow, stop the motion instead. A single long gap is a hidden tab, not a slow one.
-    if (!live.still && dt < 1 && ++p.frames > 0 && (p.time += dt) > 1.2) {
-      const fps = p.frames / p.time
-      if (fps < 40 && p.dpr > 0.9) setDpr((p.dpr = fps < 20 ? 0.85 : Math.max(0.85, p.dpr * 0.8)))
-      else if (fps < 20) {
-        beCalm()
-        setFrameloop('demand')
+    if (!live.still && drawn.current) {
+      p.gaps.push(dt)
+      p.time += dt
+      if (p.time > 0.6 && p.gaps.length > 3) {
+        const typical = p.gaps.sort((x, y) => x - y)[p.gaps.length >> 1]!
+        p.slow = typical > 1 / 24 ? p.slow + 1 : 0
+        if (typical > 1 / 8) slowDown('picture')
+        else if (p.slow > 1) {
+          // Still slow at the lowest resolution: stop the motion.
+          slowDown('still')
+          setFrameloop('demand')
+        } else if (typical > 1 / 42 && p.dpr > 0.85) setDpr((p.dpr = p.slow ? 0.85 : Math.max(0.85, p.dpr * 0.8)))
+        p.gaps = []
+        p.time = 0
       }
-      p.frames = p.time = 0
     }
 
     const i = Math.min(SHOTS.length - 1, Math.floor(at))
@@ -222,20 +230,28 @@ function Director() {
     sun.position.set(c.x + Math.sin(from) * r * 1.5, r * 1.75, c.z + Math.cos(from) * r * 1.5)
     sun.target.position.set(c.x, 0, c.z)
     sun.target.updateMatrixWorld()
-    const box = sun.shadow.camera
-    box.left = box.bottom = -r
-    box.right = box.top = r
-    box.near = 0.5
-    box.far = r * 5
-    box.updateProjectionMatrix()
-    sun.shadow.radius = 5
+    // Shadows are only drawn again when the light or an object has moved.
+    const l = lit.current
+    if (l.from.distanceTo(sun.position) + l.at.distanceTo(sun.target.position) + Math.abs(l.r - r) > r * 0.004) {
+      l.from.copy(sun.position)
+      l.at.copy(sun.target.position)
+      l.r = r
+      const box = sun.shadow.camera
+      box.left = box.bottom = -r
+      box.right = box.top = r
+      box.near = 0.5
+      box.far = r * 5
+      box.updateProjectionMatrix()
+      live.moved = true
+    }
+    sun.shadow.radius = touch ? 5 : 4
     sun.intensity = mix(2.9, 0.75, live.dark)
     sun.color.set('#fff6ea').lerp(new THREE.Color('#9db2ff'), live.dark)
     rim.current!.position.set(c.x + r, r * 0.8, c.z - r * 1.4)
     rim.current!.target.position.set(c.x, 0, c.z)
     rim.current!.target.updateMatrixWorld()
     rim.current!.intensity = mix(0.7, 2.2, live.dark)
-    scene.environmentIntensity = mix(0.62, 0.3, live.dark)
+    scene.environmentIntensity = mix(0.78, 0.33, live.dark)
     floor.current!.opacity = mix(0.2, 0.55, live.dark)
 
     const u = silk.uniforms
@@ -249,24 +265,35 @@ function Director() {
     u.uGrain!.value = live.still ? 0 : Math.floor(time * 12) % 60
   }, -1)
 
-  // Desktop screens get soft contact shading on top of the finished picture.
-  const drawn = useRef(false)
-  const cloth = useRef<THREE.Mesh>(null)
-  const occlusion = useMemo(() => (touch ? null : new Occlusion()), [])
-  useEffect(() => () => occlusion?.dispose(), [occlusion])
+  // Everything is prepared in the background first, so nothing freezes when a new object comes into view.
+  const prepared = useRef(false)
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    live.moved = true
+    const go = () => {
+      prepared.current = true
+      invalidate()
+    }
+    const timer = setTimeout(go, 4000)
+    gl.compileAsync(scene, camera).then(go, go)
+    return () => clearTimeout(timer)
+  }, [gl, scene, camera, invalidate])
+
   useFrame(() => {
+    if (!prepared.current) return
+    if (live.moved) gl.shadowMap.needsUpdate = true
+    live.moved = false
     gl.render(scene, camera)
     if (!drawn.current) {
       drawn.current = true
       requestAnimationFrame(sceneReady)
     }
-    occlusion?.draw(gl, scene, camera as THREE.PerspectiveCamera, (cam.current?.radius ?? 10) * 0.1, (cam.current?.dist ?? 50) + (cam.current?.radius ?? 10) * 1.1, mix(0.82, 0.8, live.dark), cloth.current!)
   }, 1)
 
   return (
     <>
-      <mesh ref={cloth} geometry={silkPlane} material={silk} renderOrder={-10} frustumCulled={false} />
-      <directionalLight ref={key} castShadow shadow-mapSize={touch ? [1024, 1024] : [2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-blurSamples={touch ? 8 : 16} />
+      <mesh geometry={silkPlane} material={silk} renderOrder={-10} frustumCulled={false} />
+      <directionalLight ref={key} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0008} shadow-normalBias={0.09} shadow-blurSamples={touch ? 8 : 12} />
       <directionalLight ref={rim} color="#b9c6ff" />
       <mesh rotation-x={-Math.PI / 2} receiveShadow renderOrder={-5}>
         <planeGeometry args={[400, 400]} />

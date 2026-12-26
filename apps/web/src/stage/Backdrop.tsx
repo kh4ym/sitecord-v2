@@ -1,40 +1,31 @@
-import { sceneReady, whenSceneReady } from '../lib/intro.ts'
+import { whenSceneReady } from '../lib/intro.ts'
+import { Picture } from './Picture.tsx'
+import { usePower } from './power.ts'
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 
 // The words come first: the 3D scene starts loading once the page has settled.
 const settled = new Promise<void>((ok) => ('requestIdleCallback' in window ? requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 300)))
 const Stage = lazy(() => settled.then(() => import('./Stage.tsx')))
-const supported = (() => {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2')
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!gl
-  } catch {
-    return false
-  }
-})()
-if (!supported) sceneReady()
-
 class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
   }
-  override componentDidCatch() {
-    sceneReady()
-  }
   override render() {
-    return this.state.failed ? null : this.props.children
+    return this.state.failed ? <Picture /> : this.props.children
   }
 }
 
-/** Sits behind every page. Without 3D support a soft gradient stands in. */
+/** Sits behind every page. Devices that can't draw 3D well get a picture instead. */
 export function Backdrop() {
   const [ready, setReady] = useState(false)
+  const power = usePower()
   useEffect(() => void whenSceneReady.then(() => setReady(true)), [])
   return (
     <div aria-hidden className={ready ? 'backdrop ready' : 'backdrop'}>
-      {supported && (
+      {power === 'picture' ? (
+        <Picture />
+      ) : (
         <Quiet>
           <Suspense fallback={null}>
             <Stage />

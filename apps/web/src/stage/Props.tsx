@@ -1,7 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { subscribeLang } from '../lib/lang.ts'
 import { damp, live } from './live.ts'
 import { getStage, useStage } from './store.ts'
@@ -18,11 +17,35 @@ function useFontsReady() {
 
 // ---------- Building materials, with the receipt that came with them ----------
 
+type Spot = [number, number, number]
+const SLATS: Spot[] = [-1.3, -0.65, 0, 0.65, 1.3].map((z) => [0, 0.4, z])
+const BLOCKS: Spot[] = [-2, 0, 2].map((x) => [x, 0.17, 0])
+const RODS: Spot[] = Array.from({ length: 13 }, (_, i) => {
+  const ring = i === 0 ? 0 : i < 7 ? 1 : 2
+  const a = i * 1.047 + ring
+  return [-3.75 + Math.cos(a) * ring * 0.17, 0.42 + Math.sin(a) * ring * 0.17, 0.1 + (i % 3) * 0.12]
+})
+
+/** Copies of one shape, drawn in one go. */
+function Many({ geometry, at, children }: { geometry: THREE.BufferGeometry; at: Spot[]; children: ReactNode }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4()
+    at.forEach((p, i) => ref.current!.setMatrixAt(i, m.makeTranslation(...p)))
+    ref.current!.instanceMatrix.needsUpdate = true
+  }, [at])
+  return (
+    <instancedMesh ref={ref} args={[geometry, undefined, at.length]} castShadow receiveShadow frustumCulled={false}>
+      {children}
+    </instancedMesh>
+  )
+}
+
 export function Materials() {
   const ready = useFontsReady()
   const bricks = useRef<THREE.InstancedMesh>(null)
   const made = useMemo(() => {
-    const bag = new THREE.BoxGeometry(3.3, 0.8, 2.1, 28, 8, 20)
+    const bag = new THREE.BoxGeometry(3.3, 0.8, 2.1, 14, 4, 10)
     const p = bag.attributes.position!
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) / 1.65
@@ -32,7 +55,7 @@ export function Materials() {
       p.setXYZ(i, p.getX(i) * (1 - 0.05 * z * z), y * (0.1 + 0.36 * puff) + 0.02 * Math.sin(x * 9 + z * 5) * puff, p.getZ(i) * (1 - 0.07 * x * x))
     }
     bag.computeVertexNormals()
-    const paper = new THREE.PlaneGeometry(2.3, 4.95, 1, 60)
+    const paper = new THREE.PlaneGeometry(2.3, 4.95, 1, 30)
     const q = paper.attributes.position!
     for (let i = 0; i < q.count; i++) {
       // Hangs over the front of the pallet, then curls out along the ground.
@@ -41,7 +64,7 @@ export function Materials() {
       q.setXYZ(i, q.getX(i), y + (s > 4 ? (s - 4) ** 2 * 0.32 : 0), z)
     }
     paper.computeVertexNormals()
-    return { bag, paper, brick: new RoundedBoxGeometry(0.92, 0.3, 0.44, 2, 0.03), slat: new RoundedBoxGeometry(5, 0.14, 0.5, 1, 0.02), bump: plasterBump(), wood: timberColor() }
+    return { bag, paper, brick: new THREE.BoxGeometry(0.92, 0.3, 0.44), slat: new THREE.BoxGeometry(5, 0.14, 0.5), block: new THREE.BoxGeometry(0.45, 0.33, 3.1), rod: new THREE.CylinderGeometry(0.085, 0.085, 6.4, 8).rotateX(Math.PI / 2), bump: plasterBump(), wood: timberColor() }
   }, [])
   const label = useMemo(cementLabel, [ready])
   const slip = useMemo(receipt, [ready])
@@ -69,17 +92,12 @@ export function Materials() {
 
   return (
     <group rotation-y={-0.12}>
-      {[-1.3, -0.65, 0, 0.65, 1.3].map((z) => (
-        <mesh key={z} geometry={made.slat} position={[0, 0.4, z]} castShadow receiveShadow>
-          <meshStandardMaterial map={made.wood} color="#e8d2b4" roughness={0.85} />
-        </mesh>
-      ))}
-      {[-2, 0, 2].map((x) => (
-        <mesh key={x} position={[x, 0.17, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.45, 0.33, 3.1]} />
-          <meshStandardMaterial map={made.wood} color="#cdb596" roughness={0.9} />
-        </mesh>
-      ))}
+      <Many geometry={made.slat} at={SLATS}>
+        <meshStandardMaterial map={made.wood} color="#e8d2b4" roughness={0.85} />
+      </Many>
+      <Many geometry={made.block} at={BLOCKS}>
+        <meshStandardMaterial map={made.wood} color="#cdb596" roughness={0.9} />
+      </Many>
       <instancedMesh ref={bricks} args={[made.brick, undefined, COUNT]} castShadow receiveShadow frustumCulled={false}>
         <meshStandardMaterial roughness={0.94} bumpMap={made.bump} bumpScale={2} />
       </instancedMesh>
@@ -91,19 +109,12 @@ export function Materials() {
           <meshStandardMaterial map={label} roughness={0.88} bumpMap={made.bump} bumpScale={1} />
         </mesh>
       ))}
-      {Array.from({ length: 13 }, (_, i) => {
-        const ring = i === 0 ? 0 : i < 7 ? 1 : 2
-        const a = i * 1.047 + ring
-        return (
-          <mesh key={i} position={[-3.75 + Math.cos(a) * ring * 0.17, 0.42 + Math.sin(a) * ring * 0.17, 0.1 + (i % 3) * 0.12]} rotation-x={Math.PI / 2} castShadow receiveShadow>
-            <cylinderGeometry args={[0.085, 0.085, 6.4, 12]} />
-            <meshStandardMaterial color="#8d8f96" metalness={0.9} roughness={0.38} />
-          </mesh>
-        )
-      })}
+      <Many geometry={made.rod} at={RODS}>
+        <meshStandardMaterial color="#8d8f96" metalness={0.9} roughness={0.38} />
+      </Many>
       {[-1.7, 1.9].map((z) => (
         <mesh key={z} position={[-3.75, 0.42, z]}>
-          <torusGeometry args={[0.46, 0.03, 8, 40]} />
+          <torusGeometry args={[0.46, 0.03, 6, 24]} />
           <meshStandardMaterial color="#2447f5" roughness={0.5} />
         </mesh>
       ))}
@@ -173,6 +184,7 @@ export function Phone() {
     bump.current = damp(bump.current, 0, 3, dt)
     const t = live.still ? 0 : clock.elapsedTime
     const b = bump.current
+    if (!live.still) live.moved = true
     body.current!.position.y = 5.2 + Math.sin(t * 0.7) * 0.16 + b * 0.5
     body.current!.rotation.set(-0.1 + Math.sin(t * 0.5) * 0.02, -0.06 + Math.sin(t * 0.4) * 0.05, -0.05 + Math.sin(b * 26) * b * 0.05)
   })
@@ -206,12 +218,12 @@ export function Phone() {
 function hatGeometry() {
   // Turn a profile into a dome, then stretch it long and pull the front into a peak.
   const profile: THREE.Vector2[] = []
-  for (let i = 0; i <= 26; i++) {
-    const a = (i / 26) * (Math.PI / 2)
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * (Math.PI / 2)
     profile.push(new THREE.Vector2(Math.sin(a) ** 0.92 * 1.22, Math.cos(a) * 1.28 + 0.16))
   }
   profile.push(new THREE.Vector2(1.25, 0.1), new THREE.Vector2(1.36, 0.05), new THREE.Vector2(1.52, 0.02), new THREE.Vector2(1.55, -0.02), new THREE.Vector2(1.5, -0.05), new THREE.Vector2(1.24, -0.01), new THREE.Vector2(1.18, 0.14))
-  const dome = new THREE.LatheGeometry(profile, 96)
+  const dome = new THREE.LatheGeometry(profile, 72)
   const p = dome.attributes.position!
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i)
@@ -236,16 +248,20 @@ function hatGeometry() {
   return dome
 }
 
+const before = new THREE.Vector3()
+
 export function Hats() {
   const hats = useStage((s) => s.hats)
   const dome = useMemo(hatGeometry, [])
   const group = useRef<THREE.Group>(null)
   const list = hats.slice(0, 5)
+  useEffect(() => void (live.moved = true), [hats])
   const spread = (i: number) => i - (list.length - 1) / 2
   useFrame(({ clock }, dt) => {
     const { picked } = getStage()
     const t = live.still ? 0 : clock.elapsedTime
     group.current!.children.forEach((hat, i) => {
+      before.copy(hat.position)
       const on = picked === i
       const k = spread(i)
       const rest = picked === null ? 0 : on ? 1 : -0.35
@@ -254,6 +270,7 @@ export function Hats() {
       hat.position.z = damp(hat.position.z, -Math.abs(k) * 1.1 + rest * 1.6, 3, dt)
       hat.rotation.y = damp(hat.rotation.y, on ? 0.35 : 0.42 - k * 0.2, 3, dt)
       hat.rotation.x = damp(hat.rotation.x, on ? 0.12 : 0, 3, dt)
+      if (before.distanceToSquared(hat.position) > 1e-9) live.moved = true
     })
   })
   return (
@@ -264,11 +281,11 @@ export function Hats() {
             <meshPhysicalMaterial color={color} roughness={0.34} clearcoat={0.9} clearcoatRoughness={0.16} side={THREE.DoubleSide} />
           </mesh>
           <mesh position={[0, 0.62, 1.36]} rotation-x={-0.35}>
-            <circleGeometry args={[0.2, 32]} />
+            <circleGeometry args={[0.2, 24]} />
             <meshStandardMaterial color={color === '#2447f5' ? '#ffffff' : '#2447f5'} roughness={0.5} />
           </mesh>
           <mesh position-y={0.2} scale={[0.98, 1, 1.17]}>
-            <cylinderGeometry args={[1.08, 1.1, 0.24, 48, 1, true]} />
+            <cylinderGeometry args={[1.08, 1.1, 0.24, 32, 1, true]} />
             <meshStandardMaterial color="#17181c" roughness={0.9} side={THREE.DoubleSide} />
           </mesh>
         </group>

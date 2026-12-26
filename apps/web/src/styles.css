@@ -476,6 +476,36 @@
 }
 
 /* The 3D scene eases in whenever it is ready. */
+/* Stands in for the 3D scene, in the same place: beside the words, or above them on narrow screens. */
+.backdrop img {
+  --side: calc(1.15 * min(86lvh, 50vw));
+  position: absolute;
+  left: 74.5%;
+  top: 54%;
+  width: var(--side);
+  height: var(--side);
+  max-width: none;
+  transform: translate(-50%, -50%);
+  mask: radial-gradient(closest-side, #000 84%, transparent);
+  animation: appear 0.4s ease;
+}
+[dir='rtl'] .backdrop img {
+  left: 23.2%;
+}
+@media (width < 64rem) {
+  .backdrop img,
+  [dir='rtl'] .backdrop img {
+    --side: calc(1.15 * min(35lvh, 92vw));
+    left: 50%;
+    top: 26.2%;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 .backdrop canvas {
   opacity: 0;
   transition: opacity 0.9s ease;

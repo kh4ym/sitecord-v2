@@ -12,6 +12,8 @@ export interface Part {
   finish: Finish
   level: number
   round?: number
+  /** Furniture: only there once the floors lift. */
+  inside?: boolean
 }
 
 const FT = 0.3048
@@ -33,6 +35,7 @@ export function buildHouse({ widthFt, depthFt, floors }: HouseShape) {
   const parts: Part[] = []
   const add = (finish: Finish, level: number, start: number, end: number, size: Part['size'], at: Part['at'], round?: number) =>
     parts.push({ finish, level, start, end, size, at, round })
+  const furnish = (...piece: Parameters<typeof add>) => (add(...piece), (parts.at(-1)!.inside = true))
 
   add('base', 0, -1, 0, [plotW + 1.6, 0.5, plotD + 1.6], [0, -0.5, 0], 0.24)
   add('concrete', 0, 1, 1.9, [w + 0.7, FLOOR, d + 0.7], [0, 0, z], 0.05)
@@ -98,19 +101,19 @@ export function buildHouse({ widthFt, depthFt, floors }: HouseShape) {
     const fit = [finishing + 0.4, finishing + 0.7] as const
     add('timber', f, fit[0], fit[1], [w - 0.5, 0.05, d - 0.5], [0, y, z], 0.01)
     if (f % 2 === 0) {
-      add('fabric', f, ...fit, [2.5, 0.42, 1], [w * 0.1, y + 0.12, z + d * 0.16], 0.14)
-      add('fabric', f, ...fit, [2.5, 0.85, 0.32], [w * 0.1, y + 0.12, z + d * 0.16 - 0.45], 0.12)
-      add('linen', f, ...fit, [3.2, 0.04, 2.4], [w * 0.1, y + 0.05, z + d * 0.28], 0.01)
-      add('timber', f, ...fit, [1.2, 0.34, 0.7], [w * 0.1, y + 0.06, z + d * 0.3], 0.05)
-      add('linen', f, ...fit, [w * 0.36, 0.92, 0.65], [-w * 0.26, y, back + 0.6], 0.03)
-      add('timber', f, ...fit, [2, 0.75, 0.95], [-w * 0.26, y, back + d * 0.24], 0.04)
+      furnish('fabric', f, ...fit, [2.5, 0.42, 1], [w * 0.1, y + 0.12, z + d * 0.16], 0.14)
+      furnish('fabric', f, ...fit, [2.5, 0.85, 0.32], [w * 0.1, y + 0.12, z + d * 0.16 - 0.45], 0.12)
+      furnish('linen', f, ...fit, [3.2, 0.04, 2.4], [w * 0.1, y + 0.05, z + d * 0.28], 0.01)
+      furnish('timber', f, ...fit, [1.2, 0.34, 0.7], [w * 0.1, y + 0.06, z + d * 0.3], 0.05)
+      furnish('linen', f, ...fit, [w * 0.36, 0.92, 0.65], [-w * 0.26, y, back + 0.6], 0.03)
+      furnish('timber', f, ...fit, [2, 0.75, 0.95], [-w * 0.26, y, back + d * 0.24], 0.04)
     } else {
       for (const [bx, bz] of [[-w * 0.26, back + d * 0.2], [-w * 0.24, z + d * 0.2]] as const) {
-        add('timber', f, ...fit, [1.9, 0.3, 2.1], [bx, y + 0.05, bz], 0.05)
-        add('linen', f, ...fit, [1.8, 0.3, 2], [bx, y + 0.35, bz], 0.12)
-        for (const side of [-1, 1]) add('fabric', f, ...fit, [0.7, 0.18, 0.42], [bx + side * 0.42, y + 0.62, bz - 0.72], 0.08)
+        furnish('timber', f, ...fit, [1.9, 0.3, 2.1], [bx, y + 0.05, bz], 0.05)
+        furnish('linen', f, ...fit, [1.8, 0.3, 2], [bx, y + 0.35, bz], 0.12)
+        for (const side of [-1, 1]) furnish('fabric', f, ...fit, [0.7, 0.18, 0.42], [bx + side * 0.42, y + 0.62, bz - 0.72], 0.08)
       }
-      add('fabric', f, ...fit, [0.9, 0.7, 0.85], [w * 0.2, y, z + d * 0.24], 0.16)
+      furnish('fabric', f, ...fit, [0.9, 0.7, 0.85], [w * 0.2, y, z + d * 0.24], 0.16)
     }
     add('lamp', f, finishing + 0.6, finishing + 0.7, [w * 0.5, 0.05, d * 0.5], [0, y + ROOM - 0.1, z])
     if (f < floors - 1) add('concrete', f + 1, s + 0.86, s + 1, [w + 0.9, SLAB, d + 1.7], [0, y + ROOM, z + 0.4], 0.04)

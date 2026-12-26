@@ -3,7 +3,7 @@ import { hadIntro } from '../lib/intro.ts'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { STOREY, buildHouse, type Finish, type HouseModel, type Part } from './houseModel.ts'
+import { STOREY, buildHouse, type Finish, type HouseModel } from './houseModel.ts'
 import { live, damp } from './live.ts'
 import { getStage, useStage } from './store.ts'
 import { brickBump, brickColor, plasterBump, random, timberColor } from './textures.ts'
@@ -11,23 +11,20 @@ import { brickBump, brickColor, plasterBump, random, timberColor } from './textu
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const settle = (t: number) => 1 - (1 - t) ** 4
 
-/** A box with softened edges, textured at real-world scale so bricks are brick-sized everywhere. */
-function block({ size, round }: Part): THREE.BufferGeometry {
-  const r = Math.min(round ?? 0.02, Math.min(...size) * 0.45)
-  const g = new RoundedBoxGeometry(size[0], size[1], size[2], round && round > 0.06 ? 4 : 1, r)
-  g.translate(0, size[1] / 2, 0)
-  const pos = g.attributes.position!
-  const nor = g.attributes.normal!
-  const uv = g.attributes.uv!
-  for (let i = 0; i < pos.count; i++) {
-    const nx = Math.abs(nor.getX(i))
-    const ny = Math.abs(nor.getY(i))
-    const nz = Math.abs(nor.getZ(i))
-    if (nx > ny && nx > nz) uv.setXY(i, pos.getZ(i), pos.getY(i))
-    else if (ny > nz) uv.setXY(i, pos.getX(i), pos.getZ(i))
-    else uv.setXY(i, pos.getX(i), pos.getY(i))
-  }
-  return g
+/** One plain box, stretched to fit every piece of a house. It stands on its underside. */
+const BOX = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+const SOFT = new RoundedBoxGeometry(1, 1, 1, 1, 0.1).translate(0, 0.5, 0)
+
+/** Textures at real-world scale, so bricks are brick-sized however far the box is stretched. */
+const realScale: THREE.Material['onBeforeCompile'] = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <uv_vertex>',
+    `vec3 real = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+    vec2 realUv = abs(normal.x) > 0.5 ? real.zy : abs(normal.y) > 0.5 ? real.xz : real.xy;
+    #define uv realUv
+    #include <uv_vertex>
+    #undef uv`,
+  )
 }
 
 // Shared by every house, so changing the plot only rebuilds shapes.
@@ -40,11 +37,15 @@ function makeMaterials() {
   const brick = brickColor()
   const brickRelief = brickBump()
   const wood = timberColor()
-  const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p)
+  const std = (p: THREE.MeshStandardMaterialParameters) => {
+    const m = new THREE.MeshStandardMaterial(p)
+    if (p.map || p.bumpMap) m.onBeforeCompile = realScale
+    return m
+  }
   const finishes: Record<Finish, THREE.MeshStandardMaterial> = {
     wall: std({ color: '#f4f1ea', roughness: 0.92, bumpMap: bump, bumpScale: 0.6 }),
     concrete: std({ color: '#c9c5bd', roughness: 0.8, bumpMap: bump, bumpScale: 1 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: '#8fa3d8', emissive: '#ff9d3c', emissiveIntensity: 0, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.34, envMapIntensity: 2.2, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }),
+    glass: new THREE.MeshPhysicalMaterial({ color: '#8fa3d8', emissive: '#ff9d3c', emissiveIntensity: 0, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.34, envMapIntensity: 2.2, clearcoat: 1, depthWrite: false }),
     frame: std({ color: '#1c1d22', roughness: 0.42, metalness: 0.7 }),
     timber: std({ color: '#ffffff', map: wood, roughness: 0.6 }),
     lawn: std({ color: '#7f9468', roughness: 1, bumpMap: bump, bumpScale: 4 }),
@@ -56,8 +57,33 @@ function makeMaterials() {
   }
   const masonry = std({ color: '#ffffff', map: brick, bumpMap: brickRelief, bumpScale: 2, roughness: 0.95 })
   const now = new THREE.MeshPhysicalMaterial({ color: '#2447f5', roughness: 0.35, clearcoat: 0.6, transparent: true, opacity: 0.86 })
-  return { finishes, masonry, now }
+  return { ...finishes, masonry, now }
 }
+type Look = keyof ReturnType<typeof makeMaterials>
+
+/** Everything made of the same material is drawn in one go, however many pieces it is. */
+function makeBatches(model: HouseModel, materials: ReturnType<typeof makeMaterials>) {
+  const count = (...of: Finish[]) => model.parts.filter((p) => of.includes(p.finish)).length
+  const group = new THREE.Group()
+  const batches = {} as Record<Look, THREE.InstancedMesh>
+  for (const look of Object.keys(materials) as Look[]) {
+    const n = look === 'masonry' ? count('wall') : look === 'now' ? count('wall', 'concrete') : count(look)
+    const plinth = model.parts[0]!
+    const shape = look === 'base' ? new RoundedBoxGeometry(...plinth.size, 3, plinth.round).translate(0, plinth.size[1] / 2, 0) : look === 'fabric' || look === 'linen' ? SOFT : BOX
+    const mesh = (batches[look] = new THREE.InstancedMesh(shape, materials[look], n))
+    mesh.castShadow = look !== 'glass' && look !== 'lamp'
+    mesh.receiveShadow = look !== 'glass'
+    mesh.frustumCulled = false
+    mesh.count = 0
+    group.add(mesh)
+  }
+  const dispose = () => {
+    batches.base.geometry.dispose()
+    for (const b of Object.values(batches)) b.dispose()
+  }
+  return { group, batches, dispose }
+}
+const matrix = new THREE.Matrix4()
 
 export function House() {
   const shape = useStage((s) => s.shape)
@@ -68,16 +94,8 @@ export function House() {
 function Model({ model }: { model: HouseModel }) {
   const { invalidate } = useThree()
   const materials = (shared ??= makeMaterials())
-  const geometries = useMemo(() => {
-    const cache = new Map<string, THREE.BufferGeometry>()
-    return model.parts.map((p) => {
-      const key = [...p.size.map((v) => v.toFixed(3)), p.round].join()
-      if (!cache.has(key)) cache.set(key, block(p))
-      return cache.get(key)!
-    })
-  }, [model])
+  const { group, batches, dispose } = useMemo(() => makeBatches(model, materials), [model, materials])
   const outline = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(model.w, STOREY, model.d)), [model])
-  const parts = useRef<THREE.Group>(null)
   const lines = useRef<THREE.Group>(null)
   const trees = useRef<THREE.Group>(null)
   const lights = useRef<THREE.Group>(null)
@@ -95,9 +113,10 @@ function Model({ model }: { model: HouseModel }) {
   useEffect(() => {
     live.radius.house = model.radius
     live.height.house = model.height
+    shown.current.key = ''
     invalidate()
-    return () => new Set(geometries).forEach((g) => g.dispose())
-  }, [model, geometries, invalidate])
+    return dispose
+  }, [model, dispose, invalidate])
 
   useFrame((_, dt) => {
     const stage = getStage()
@@ -109,9 +128,9 @@ function Model({ model }: { model: HouseModel }) {
     s.lift = damp(s.lift, live.openness * (stage.lifted ? 1 : 0), 2.6, dt)
     if (s.lift < 0.0005) s.lift = 0
 
-    materials.finishes.lamp.emissiveIntensity = 0.4 + live.dark * 2.6
-    materials.finishes.glass.opacity = 0.34 + live.dark * 0.08
-    materials.finishes.glass.emissiveIntensity = live.dark * 0.85
+    materials.lamp.emissiveIntensity = 0.4 + live.dark * 2.6
+    materials.glass.opacity = 0.34 + live.dark * 0.08
+    materials.glass.emissiveIntensity = live.dark * 0.85
     lights.current!.children.forEach((l, i) => {
       const light = l as THREE.PointLight
       light.position.y = 1.35 + i * STOREY + i * s.lift * 2.4
@@ -121,23 +140,26 @@ function Model({ model }: { model: HouseModel }) {
     const key = `${s.built.toFixed(4)},${s.lift.toFixed(4)},${stage.highlight}`
     if (key === s.key) return
     s.key = key
+    live.moved = true
     const current = Math.floor(stage.built)
     const busy = stage.highlight && stage.built < model.floors + 4
-    model.parts.forEach((p, i) => {
-      const mesh = parts.current!.children[i] as THREE.Mesh
-      const t = settle(clamp01((s.built - p.start) / (p.end - p.start)))
-      mesh.visible = t > 0.001
-      if (!mesh.visible) return
-      mesh.scale.y = Math.max(0.001, t)
-      mesh.position.y = p.at[1] + (1 - t) * 0.9 + p.level * s.lift * 2.4
+    for (const b of Object.values(batches)) b.count = 0
+    for (const p of model.parts) {
+      const t = settle(clamp01((s.built - p.start) / (p.end - p.start))) * (p.inside ? clamp01(s.lift * 12) : 1)
+      if (t <= 0.001) continue
       const structure = p.finish === 'wall' || p.finish === 'concrete'
-      if (busy && structure && Math.floor(p.start) === current) mesh.material = materials.now
-      else if (p.finish === 'wall') {
-        // Plaster sweeps across the brickwork from one corner to the other.
-        const sweep = model.finishing + 0.42 * clamp01((p.at[0] / model.plotW + p.at[1] / model.height + 0.5) / 2)
-        mesh.material = s.built > sweep ? materials.finishes.wall : materials.masonry
-      }
-    })
+      let look: Look = p.finish
+      if (busy && structure && Math.floor(p.start) === current) look = 'now'
+      // Plaster sweeps across the brickwork from one corner to the other.
+      else if (p.finish === 'wall' && s.built <= model.finishing + 0.42 * clamp01((p.at[0] / model.plotW + p.at[1] / model.height + 0.5) / 2)) look = 'masonry'
+      const [w, h, d] = look === 'base' ? [1, 1, 1] : p.size
+      matrix.makeScale(w, h * t, d).setPosition(p.at[0], p.at[1] + (1 - t) * 0.9 + p.level * s.lift * 2.4, p.at[2])
+      batches[look].setMatrixAt(batches[look].count++, matrix)
+    }
+    for (const b of Object.values(batches)) {
+      b.visible = b.count > 0
+      b.instanceMatrix.needsUpdate = true
+    }
     lines.current!.children.forEach((l, f) => {
       l.visible = s.built < 3 + f
       l.position.y = 0.45 + (f + 0.5) * STOREY + f * s.lift * 2.4
@@ -149,11 +171,7 @@ function Model({ model }: { model: HouseModel }) {
 
   return (
     <group>
-      <group ref={parts}>
-        {model.parts.map((p, i) => (
-          <mesh key={i} geometry={geometries[i]} material={materials.finishes[p.finish]} position={p.at} castShadow={p.finish !== 'glass' && p.finish !== 'lamp'} receiveShadow={p.finish !== 'glass'} />
-        ))}
-      </group>
+      <primitive object={group} />
       <group ref={lines}>
         {Array.from({ length: model.floors }, (_, f) => (
           <lineSegments key={f} geometry={outline} position={[0, 0, model.z]}>
@@ -175,10 +193,12 @@ function Model({ model }: { model: HouseModel }) {
   )
 }
 
-/** A trunk under a cloud of a few hundred separate leaves. */
+const LEAF = new THREE.OctahedronGeometry(0.25)
+
+/** A trunk under a cloud of leaves, with a dark heart so the sky doesn't show through. */
 function Tree({ at, tall, wide, seed }: { at: readonly [number, number, number]; tall: number; wide: number; seed: number }) {
   const leaves = useRef<THREE.InstancedMesh>(null)
-  const n = Math.round(900 * wide ** 1.6)
+  const n = Math.round(232 * wide ** 1.6)
   useEffect(() => {
     const r = random(seed)
     const m = new THREE.Object3D()
@@ -201,11 +221,14 @@ function Tree({ at, tall, wide, seed }: { at: readonly [number, number, number];
   return (
     <group position={[...at]}>
       <mesh castShadow position-y={(tall - wide) / 2}>
-        <cylinderGeometry args={[0.05, 0.1, tall - wide, 10]} />
+        <cylinderGeometry args={[0.05, 0.1, tall - wide, 6]} />
         <meshStandardMaterial color="#5c4a3a" roughness={0.9} />
       </mesh>
-      <instancedMesh ref={leaves} args={[undefined, undefined, n]} castShadow receiveShadow frustumCulled={false}>
-        <sphereGeometry args={[0.13, 7, 5]} />
+      <mesh position-y={tall - wide} scale-y={0.9}>
+        <icosahedronGeometry args={[wide * 0.72, 1]} />
+        <meshStandardMaterial color="#2f3d22" roughness={1} />
+      </mesh>
+      <instancedMesh ref={leaves} args={[LEAF, undefined, n]} castShadow receiveShadow frustumCulled={false}>
         <meshStandardMaterial roughness={0.9} />
       </instancedMesh>
     </group>
