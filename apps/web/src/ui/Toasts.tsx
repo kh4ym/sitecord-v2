@@ -26,7 +26,7 @@ export function Toasts() {
   )
   return (
     <MotionConfig reducedMotion="user">
-      <div role="status" className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 flex flex-col gap-2 sm:left-auto sm:w-96">
+      <div role="status" className="pointer-events-none fixed inset-x-3 top-[calc(5.25rem+env(safe-area-inset-top))] z-50 flex flex-col gap-2 sm:left-auto sm:w-96">
         <AnimatePresence>
           {items.map((t) => (
             <motion.div
@@ -37,19 +37,19 @@ export function Toasts() {
               exit={{ opacity: 0, x: 40 }}
               transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               style={{ transformPerspective: 800 }}
-              className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-ink p-4 text-white shadow-lift"
+              className="pointer-events-auto flex items-start gap-3 glass p-4"
             >
-              <Bell size={20} aria-hidden className="mt-0.5 shrink-0" />
+              <Bell size={20} aria-hidden className="mt-0.5 shrink-0 text-accent-text" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{t.title}</p>
-                {t.body && <p className="mt-0.5 text-sm text-white/80">{t.body}</p>}
+                {t.body && <p className="mt-0.5 text-sm text-ink-2">{t.body}</p>}
                 {t.link && (
-                  <Link to={t.link} onClick={() => dismiss(t.id)} className="mt-2 inline-block text-sm font-bold underline underline-offset-4">
+                  <Link to={t.link} onClick={() => dismiss(t.id)} className="mt-2 inline-block text-sm font-bold text-accent-text underline underline-offset-4">
                     Open
                   </Link>
                 )}
               </div>
-              <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="-m-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10">
+              <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="-m-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-sunken">
                 <X size={18} />
               </button>
             </motion.div>

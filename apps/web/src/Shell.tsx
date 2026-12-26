@@ -3,7 +3,8 @@ import { Box, ChevronsUpDown, House as HomeIcon, Inbox, LogOut, Users, Wallet, t
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router'
 import { useHouse, useMe, useSignOut } from './lib/queries.ts'
-import { Avatar, Button, LoadError, Skeleton, Wordmark, cn } from './ui/basics.tsx'
+import { Avatar, LoadError, Skeleton, cn, pill } from './ui/basics.tsx'
+import { NavPill, ThemeButton } from './ui/Nav.tsx'
 import { NotificationBell } from './ui/Notifications.tsx'
 
 interface Place {
@@ -22,31 +23,24 @@ function placesFor(house: House): Place[] {
   ]
 }
 
-export function TopBar({ children }: { children?: ReactNode }) {
+export function AppNav({ middle }: { middle?: ReactNode }) {
+  const { data: me } = useMe()
+  const signOut = useSignOut()
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-canvas/90 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 backdrop-blur sm:px-6">
-      <div className="min-w-0">{children}</div>
+    <NavPill middle={middle}>
+      <ThemeButton />
       <NotificationBell />
-    </header>
+      <button type="button" aria-label={`Sign out ${me?.name ?? ''}`} title="Sign out" disabled={signOut.isPending} onClick={() => signOut.mutate()} className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-sunken">
+        <LogOut size={18} aria-hidden />
+      </button>
+      {me && <Avatar name={me.name} className="hidden sm:grid" />}
+    </NavPill>
   )
 }
 
-export function Account() {
-  const { data: me } = useMe()
-  const signOut = useSignOut()
-  if (!me) return null
-  return (
-    <div className="flex items-center gap-3">
-      <Avatar name={me.name} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-bold">{me.name}</p>
-        <p className="truncate text-sm text-ink-3">{me.email}</p>
-      </div>
-      <button type="button" aria-label="Sign out" title="Sign out" disabled={signOut.isPending} onClick={() => signOut.mutate()} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-sunken">
-        <LogOut size={18} />
-      </button>
-    </div>
-  )
+/** Words on the left with the 3D scene to their right, or above them on narrow screens. */
+export function Column({ children, wide }: { children: ReactNode; wide?: boolean }) {
+  return <main className={cn('px-4 pt-[48svh] pb-32 sm:px-8 lg:flex lg:min-h-svh lg:flex-col lg:justify-center lg:pt-28 lg:pb-16', wide ? 'lg:max-w-[46vw] lg:pl-[max(2.5rem,calc(50vw-36rem))]' : 'lg:ml-[max(13rem,calc(50vw-24rem))] lg:w-[min(27rem,36vw)] lg:px-0')}>{children}</main>
 }
 
 export const useCurrentHouse = () => useOutletContext<House>()
@@ -56,87 +50,77 @@ export function HouseShell() {
   const { data: house, error, refetch } = useHouse(houseId)
   if (error && !house)
     return (
-      <main className="mx-auto max-w-xl p-6 pt-16">
-        <LoadError error={error} retry={refetch} />
-        <Link to="/" className="mt-4 inline-block font-bold text-accent">
-          Back to your houses
-        </Link>
-      </main>
+      <>
+        <AppNav />
+        <Column wide>
+          <LoadError error={error} retry={refetch} />
+          <Link to="/" className={pill('quiet', 'mt-4 self-start')}>
+            Back to your houses
+          </Link>
+        </Column>
+      </>
     )
-  if (!house) return <Skeleton className="m-6 h-[70dvh]" />
+  if (!house)
+    return (
+      <>
+        <AppNav />
+        <Column wide>
+          <Skeleton className="h-72" />
+        </Column>
+      </>
+    )
   const base = `/h/${house.id}`
   const places = placesFor(house)
   return (
-    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-line p-5 lg:flex">
-        <Link to="/" className="self-start">
-          <Wordmark />
-        </Link>
-        <HouseSwitch house={house} />
-        <nav aria-label="House" className="flex flex-1 flex-col gap-1 overflow-y-auto">
+    <>
+      <AppNav
+        middle={
+          <Link to="/" aria-label={`${house.name}. Switch house`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-full px-3 font-bold transition hover:bg-sunken sm:px-4">
+            <span className="truncate">{house.name}</span>
+            <ChevronsUpDown size={16} aria-hidden className="shrink-0 text-ink-3" />
+          </Link>
+        }
+      />
+      <nav aria-label="House" className="fixed top-1/2 left-[max(2.5rem,calc(50vw-36rem))] z-20 hidden -translate-y-1/2 lg:block">
+        <ul className="flex flex-col">
           {places.map((p) => (
-            <NavLink
-              key={p.to}
-              to={p.to ? `${base}/${p.to}` : base}
-              end={!p.to}
-              className={({ isActive }) => cn('flex min-h-12 items-center gap-3 rounded-xl px-4 font-bold transition', isActive ? 'bg-ink text-white' : 'text-ink-2 hover:bg-sunken')}
-            >
-              <p.icon size={20} aria-hidden />
-              {p.label}
-            </NavLink>
+            <li key={p.to}>
+              <NavLink to={p.to ? `${base}/${p.to}` : base} end={!p.to} className={({ isActive }) => cn('group flex min-h-11 items-center gap-3 rounded-full pr-4 font-bold transition duration-500', isActive ? 'text-ink' : 'text-ink-3 hover:text-ink')}>
+                {({ isActive }) => (
+                  <>
+                    <span aria-hidden className={cn('h-px transition-all duration-700 ease-out', isActive ? 'w-9 bg-accent-text' : 'w-4 bg-ink-3 group-hover:w-6')} />
+                    {p.label}
+                  </>
+                )}
+              </NavLink>
+            </li>
           ))}
-        </nav>
-        <Account />
-      </aside>
-
-      <div className="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12">
-        <TopBar>
-          <div className="lg:hidden">
-            <HouseSwitch house={house} />
-          </div>
-        </TopBar>
-        <main className="mx-auto max-w-6xl px-4 sm:px-6">
-          <Outlet context={house} />
-        </main>
-      </div>
-
-      <nav aria-label="House" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        </ul>
+      </nav>
+      <Outlet context={house} />
+      <nav aria-label="House" className="glass pill fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-20 flex w-[min(30rem,calc(100%-1.5rem))] -translate-x-1/2 p-1.5 lg:hidden">
         {places.map((p) => (
-          <NavLink
-            key={p.to}
-            to={p.to ? `${base}/${p.to}` : base}
-            end={!p.to}
-            className={({ isActive }) => cn('flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-bold', isActive ? 'text-accent' : 'text-ink-3')}
-          >
-            <p.icon size={22} aria-hidden />
+          <NavLink key={p.to} to={p.to ? `${base}/${p.to}` : base} end={!p.to} className={({ isActive }) => cn('flex min-h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-bold transition duration-500', isActive ? 'bg-solid text-on-solid' : 'text-ink-2')}>
+            <p.icon size={20} aria-hidden />
             {p.label}
           </NavLink>
         ))}
       </nav>
-    </div>
-  )
-}
-
-function HouseSwitch({ house }: { house: House }) {
-  return (
-    <Link to="/" aria-label={`${house.name}. Switch house`} className="flex min-h-11 items-center justify-between gap-2 rounded-xl font-bold lg:bg-white lg:px-4 lg:py-3 lg:ring-1 lg:ring-line lg:hover:ring-field">
-      <span className="min-w-0">
-        <span className="block truncate">{house.name}</span>
-        <span className="block truncate text-sm font-medium text-ink-3">{house.city}</span>
-      </span>
-      <ChevronsUpDown size={18} aria-hidden className="shrink-0 text-ink-3" />
-    </Link>
+    </>
   )
 }
 
 export function NotFound() {
   return (
-    <main className="mx-auto max-w-xl p-6 pt-16">
-      <h1 className="text-2xl font-extrabold">This page doesn't exist</h1>
-      <p className="mt-2 text-ink-2">The link may be old or mistyped.</p>
-      <Link to="/" className="mt-4 inline-block">
-        <Button tabIndex={-1}>Go to your houses</Button>
-      </Link>
-    </main>
+    <>
+      <AppNav />
+      <Column wide>
+        <h1 className="display text-5xl">This page doesn't exist</h1>
+        <p className="mt-4 text-ink-2">The link may be old or mistyped.</p>
+        <Link to="/" className={pill('primary', 'mt-6 self-start')}>
+          Go to your houses
+        </Link>
+      </Column>
+    </>
   )
 }

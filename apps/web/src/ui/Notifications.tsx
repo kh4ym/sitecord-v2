@@ -17,11 +17,11 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-        className="relative grid size-11 shrink-0 place-items-center rounded-full bg-white ring-1 ring-line transition hover:ring-field"
+        className="relative grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-sunken"
       >
         <Bell size={20} aria-hidden />
         {unread > 0 && (
-          <span key={unread} aria-hidden className="rise absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-extrabold text-white">
+          <span key={unread} aria-hidden className="rise absolute top-0 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-extrabold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -64,7 +64,7 @@ function List({ items, unread, close }: { items: Note[]; unread: number; close: 
       <ul className="flex flex-col gap-2">
         {items.map((n) => (
           <li key={n.id}>
-            <button type="button" onClick={() => open(n)} className={cn('flex w-full gap-3 rounded-2xl p-4 text-left transition', n.readAt ? 'hover:bg-sunken' : 'bg-white ring-1 ring-line hover:ring-field')}>
+            <button type="button" onClick={() => open(n)} className={cn('flex w-full gap-3 rounded-2xl p-4 text-left transition', n.readAt ? 'hover:bg-sunken' : 'bg-surface ring-1 ring-line hover:ring-field')}>
               <span aria-hidden className={cn('mt-2 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-accent')} />
               <span className="min-w-0">
                 <span className="block font-bold">

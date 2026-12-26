@@ -1,5 +1,5 @@
-import '@fontsource-variable/manrope/index.css'
-import '@fontsource-variable/unbounded/index.css'
+import '@fontsource-variable/bodoni-moda/opsz.css'
+import '@fontsource-variable/nunito/index.css'
 import './styles.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
@@ -7,10 +7,12 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useLiveUpdates } from './lib/live.ts'
 import { queryClient, useMe } from './lib/queries.ts'
-import { HouseHome, People, Upcoming } from './pages/house.tsx'
+import { Build, HouseHome, Money, People, Requests } from './pages/house.tsx'
 import { Houses } from './pages/Houses.tsx'
+import { Landing } from './pages/Landing.tsx'
 import { SignIn } from './pages/SignIn.tsx'
 import { HouseShell, NotFound } from './Shell.tsx'
+import { Backdrop } from './stage/Backdrop.tsx'
 import { LoadError } from './ui/basics.tsx'
 import { Toasts } from './ui/Toasts.tsx'
 
@@ -26,16 +28,22 @@ function App() {
     )
   if (me === undefined) return null
   // After signing in, people land on the page they originally opened.
-  if (!me) return location.pathname === '/signin' ? <SignIn /> : <Navigate to="/signin" replace state={{ from: location.pathname }} />
+  if (!me) {
+    if (location.pathname === '/') return <Landing />
+    if (location.pathname === '/signin' || location.pathname === '/join') return <SignIn registering={location.pathname === '/join'} />
+    return <Navigate to="/signin" replace state={{ from: location.pathname }} />
+  }
   return (
     <Routes>
-      <Route path="/signin" element={<Navigate to={location.state?.from ?? '/'} replace />} />
+      {['/signin', '/join'].map((path) => (
+        <Route key={path} path={path} element={<Navigate to={location.state?.from ?? '/'} replace />} />
+      ))}
       <Route path="/" element={<Houses />} />
       <Route path="/h/:houseId" element={<HouseShell />}>
         <Route index element={<HouseHome />} />
-        <Route path="build" element={<Upcoming title="Build">Stages, daily reports, photos and inspections will share one timeline here.</Upcoming>} />
-        <Route path="money" element={<Upcoming title="Money">Budget, purchases, payments and materials will live here.</Upcoming>} />
-        <Route path="requests" element={<Upcoming title="Requests">Every question, change, approval and inspection request will arrive in this one inbox.</Upcoming>} />
+        <Route path="build" element={<Build />} />
+        <Route path="money" element={<Money />} />
+        <Route path="requests" element={<Requests />} />
         <Route path="people" element={<People />} />
         <Route path="*" element={<NotFound />} />
       </Route>
@@ -44,10 +52,24 @@ function App() {
   )
 }
 
+// Panels light up under the cursor.
+addEventListener(
+  'pointermove',
+  (e) => {
+    const panel = (e.target as Element).closest?.<HTMLElement>('.glass')
+    if (!panel || e.pointerType !== 'mouse') return
+    const r = panel.getBoundingClientRect()
+    panel.style.setProperty('--mx', `${e.clientX - r.left}px`)
+    panel.style.setProperty('--my', `${e.clientY - r.top}px`)
+  },
+  { passive: true },
+)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <Backdrop />
         <App />
         <Toasts />
       </BrowserRouter>

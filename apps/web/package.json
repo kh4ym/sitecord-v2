@@ -9,8 +9,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.2.0",
-    "@fontsource-variable/unbounded": "^5.2.0",
+    "@fontsource-variable/bodoni-moda": "^6.0.0",
+    "@fontsource-variable/nunito": "^6.0.0",
     "@react-three/fiber": "^9.8.2",
     "@sitecord/shared": "*",
     "@tanstack/react-query": "^5.108.10",

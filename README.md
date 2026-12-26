@@ -26,7 +26,15 @@ Open http://localhost:5180 and pick someone under "Look around with sample data"
 
 - `apps/api`: Express API, SQL migrations, live updates
 - `apps/web`: React app
+- `apps/web/src/stage`: the 3D world behind every page. Pages call `showScene('money')` and the camera flies there
 - `packages/shared`: rules and types both sides use, such as who may do what
+
+## Look and motion
+
+One continuous 3D scene sits behind the website and the app: a house that builds itself from your real progress,
+building materials, a phone showing your real alerts, and a hard hat for each person. Every model and texture is made in code.
+There are light and dark themes. With "reduce motion" on, the scene holds still and cuts between views; without WebGL,
+a soft gradient takes its place. Slower devices drop resolution automatically.
 
 ## Live updates
 

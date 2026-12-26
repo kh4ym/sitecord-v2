@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+// Zod normally compiles checks with eval, which the site's security policy forbids.
+z.config({ jitless: true })
+
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email'))
 
 export const registerSchema = z.object({

@@ -1,0 +1,37 @@
+import { Component, Suspense, lazy, type ReactNode } from 'react'
+
+const Stage = lazy(() => import('./Stage.tsx'))
+const supported = (() => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
+  } catch {
+    return false
+  }
+})()
+
+class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+/** Sits behind every page. Without 3D support a soft gradient stands in. */
+export function Backdrop() {
+  return (
+    <div aria-hidden className="backdrop">
+      {supported && (
+        <Quiet>
+          <Suspense fallback={null}>
+            <Stage />
+          </Suspense>
+        </Quiet>
+      )}
+    </div>
+  )
+}

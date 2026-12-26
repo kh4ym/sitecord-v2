@@ -1,88 +1,136 @@
 import { ROLE_LABELS, percentBuilt, stagesFor } from '@sitecord/shared'
 import { Check } from 'lucide-react'
-import type { CSSProperties } from 'react'
-import { Link } from 'react-router'
-import { useCurrentHouse } from '../Shell.tsx'
-import { House3D } from '../three/House3D.tsx'
-import { Avatar, Message, Progress, cn } from '../ui/basics.tsx'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { timeAgo } from '../lib/format.ts'
+import { useNotifications } from '../lib/queries.ts'
+import { HAT, showScene } from '../stage/store.ts'
+import { Column, useCurrentHouse } from '../Shell.tsx'
+import { Avatar, Progress, cn } from '../ui/basics.tsx'
+import { showHouse } from './Houses.tsx'
 
-const Title = ({ children }: { children: string }) => <h1 className="mt-2 mb-6 text-3xl font-extrabold tracking-tight">{children}</h1>
+const Title = ({ children }: { children: ReactNode }) => <h1 className="display rise text-5xl xl:text-6xl">{children}</h1>
+const Later = ({ children }: { children: string }) => (
+  <div className="glass rise mt-7 p-6" style={{ '--i': 1 } as CSSProperties}>
+    <p className="font-extrabold">Not built yet</p>
+    <p className="mt-1 text-ink-2">{children}</p>
+  </div>
+)
 
 export function HouseHome() {
   const h = useCurrentHouse()
   const built = percentBuilt(h.floors, h.stageIndex, h.stageProgress)
   const stages = stagesFor(h.floors)
+  useEffect(() => showScene('house', showHouse(h)), [h])
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start">
-      <section className="relative h-[46dvh] min-h-72 overflow-hidden rounded-3xl bg-accent-soft sm:h-[56dvh] xl:h-[calc(100dvh-9rem)]">
-        <House3D widthFt={h.widthFt} depthFt={h.depthFt} floors={h.floors} position={h.stageIndex + h.stageProgress / 100} label={`${h.name}, ${built}% built. ${stages[h.stageIndex]} is under way.`} />
-        <p className="pointer-events-none absolute bottom-4 left-5 text-sm font-semibold text-ink-2">Drag to turn</p>
-      </section>
-      <div className="flex flex-col gap-6">
-        <div className="rise">
-          <h1 className="text-3xl font-extrabold tracking-tight">{h.name}</h1>
-          <p className="mt-1 text-ink-2">
-            {[h.area, h.city].filter(Boolean).join(', ')}, {h.widthFt} × {h.depthFt} ft
+    <Column>
+      <Title>{h.name}</Title>
+      <p className="rise mt-3 text-ink-2">
+        {[h.area, h.city].filter(Boolean).join(', ')}, {h.widthFt} × {h.depthFt} ft
+      </p>
+      <section aria-label="Progress" className="glass rise mt-7 p-6" style={{ '--i': 1 } as CSSProperties}>
+        <div className="flex items-end justify-between gap-4">
+          <p className="figure text-7xl">
+            {built}
+            <span className="text-4xl">%</span>
           </p>
-          <div className="mt-5 mb-2 flex items-baseline justify-between gap-3">
-            <span className="font-bold">{stages[h.stageIndex]} under way</span>
-            <span className="text-2xl font-extrabold tabular-nums">{built}%</span>
-          </div>
+          <p className="pb-1 text-right leading-snug font-bold">
+            {stages[h.stageIndex]}
+            <span className="block font-medium text-ink-2">under way</span>
+          </p>
+        </div>
+        <div className="mt-5">
           <Progress value={built} label="Overall progress" />
         </div>
-        <ol className="flex flex-col" aria-label="Stages">
+        <ol className="mt-4" aria-label="Stages">
           {stages.map((name, i) => {
             const done = i < h.stageIndex || (i === h.stageIndex && h.stageProgress === 100)
             const now = i === h.stageIndex && !done
             return (
-              <li key={name} className="rise flex min-h-12 items-center gap-3 border-b border-line last:border-0" style={{ '--i': i + 1 } as CSSProperties}>
-                <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center rounded-full', done ? 'bg-ink text-white' : now ? 'bg-accent' : 'ring-2 ring-line')}>
-                  {done && <Check size={14} strokeWidth={3} />}
+              <li key={name} className="flex min-h-10 items-center gap-3">
+                <span aria-hidden className={cn('grid size-5 shrink-0 place-items-center rounded-full', done ? 'bg-solid text-on-solid' : now ? 'bg-accent' : 'ring-1 ring-field')}>
+                  {done && <Check size={12} strokeWidth={3.5} />}
                 </span>
-                <span className={cn('flex-1', now ? 'font-extrabold' : done ? 'font-semibold' : 'text-ink-3')}>{name}</span>
-                <span className="text-sm text-ink-3">{done ? 'Done' : now ? `${h.stageProgress}%` : 'To come'}</span>
+                <span className={cn('flex-1', now ? 'font-extrabold' : 'text-ink-2')}>{name}</span>
+                <span className="text-sm text-ink-2">{done ? 'Done' : now ? `${h.stageProgress}%` : 'To come'}</span>
               </li>
             )
           })}
         </ol>
-        <Link to="people" className="flex min-h-14 items-center gap-3 rounded-2xl bg-white p-3 font-bold ring-1 ring-line transition hover:ring-field">
-          <span className="flex -space-x-2">
-            {h.members.slice(0, 4).map((m) => (
-              <Avatar key={m.id} name={m.name} className="ring-2 ring-white" />
+      </section>
+    </Column>
+  )
+}
+
+export function Build() {
+  const h = useCurrentHouse()
+  useEffect(() => showScene('open', { ...showHouse(h), lifted: true }), [h])
+  return (
+    <Column>
+      <Title>Build</Title>
+      <Later>Stages, daily reports, photos and inspections will share one timeline here.</Later>
+    </Column>
+  )
+}
+
+export function Money() {
+  useEffect(() => showScene('money'), [])
+  return (
+    <Column>
+      <Title>Money</Title>
+      <Later>Budget, purchases, payments and materials will live here.</Later>
+    </Column>
+  )
+}
+
+export function Requests() {
+  const { data } = useNotifications()
+  const items = data?.items ?? []
+  // The phone in the scene shows this person's real notifications, as they arrive.
+  useEffect(() => showScene('alerts', data ? { notes: data.items.slice(0, 4).map(({ title, body }) => ({ title, body })) } : {}), [data])
+  return (
+    <Column>
+      <Title>Requests</Title>
+      <Later>Every question, change, approval and inspection request will arrive in this one inbox.</Later>
+      {items.length > 0 && (
+        <section className="glass rise mt-4 p-6" style={{ '--i': 2 } as CSSProperties}>
+          <h2 className="font-extrabold">Latest alerts</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {items.slice(0, 3).map((n) => (
+              <li key={n.id} className="py-3">
+                <p className="font-bold">{n.title}</p>
+                <p className="flex justify-between gap-3 text-sm text-ink-2">
+                  <span>{n.body}</span>
+                  <span className="shrink-0">{timeAgo(n.createdAt)}</span>
+                </p>
+              </li>
             ))}
-          </span>
-          {h.members.length === 1 ? 'Just you so far' : `${h.members.length} people`}
-        </Link>
-      </div>
-    </div>
+          </ul>
+        </section>
+      )}
+    </Column>
   )
 }
 
 export function People() {
   const { members } = useCurrentHouse()
+  const [picked, setPicked] = useState<number | null>(null)
+  useEffect(() => showScene('people', { hats: members.slice(0, 5).map((m) => HAT[m.role]), picked }), [members, picked])
+  useEffect(() => () => showScene('people', { picked: null }), [])
   return (
-    <>
+    <Column>
       <Title>People</Title>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="glass rise mt-7 p-3" style={{ '--i': 1 } as CSSProperties} onPointerLeave={() => setPicked(null)}>
         {members.map((m, i) => (
-          <li key={m.id} className="rise flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-line" style={{ '--i': i } as CSSProperties}>
+          <li key={m.id} onPointerEnter={() => setPicked(i < 5 ? i : null)} className="flex items-center gap-4 rounded-3xl p-3 transition duration-500 hover:bg-sunken">
             <Avatar name={m.name} />
-            <div className="min-w-0">
-              <p className="truncate font-bold">{m.name}</p>
-              <p className="text-sm text-ink-3">{ROLE_LABELS[m.role]}</p>
-            </div>
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block truncate font-bold">{m.name}</span>
+              <span className="block text-ink-2">{ROLE_LABELS[m.role]}</span>
+            </span>
+            <span aria-hidden className="size-3.5 rounded-full ring-1 ring-field" style={{ background: HAT[m.role] }} />
           </li>
         ))}
       </ul>
-    </>
-  )
-}
-
-export function Upcoming({ title, children }: { title: string; children: string }) {
-  return (
-    <>
-      <Title>{title}</Title>
-      <Message title="Not built yet">{children}</Message>
-    </>
+    </Column>
   )
 }
