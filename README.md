@@ -55,6 +55,11 @@ for a change that failed, and an app that lost its connection catches up when it
 English text is the key and `packages/shared/src/urdu.ts` holds the Urdu, so a missing line fails the type check.
 History and alerts are saved as sentences with blanks, so two people can read the same event in different languages.
 
+## Show it to someone before deploying
+
+With a free [ngrok](https://ngrok.com) account set up on your Mac, `bash scripts/share.sh` gives a public link to a preview with
+sample accounts and its own data. It works while the command runs.
+
 ## Deploy
 
 [DEPLOY.md](DEPLOY.md) goes through it step by step on Oracle Cloud. In short, for any Ubuntu server you can reach over SSH:

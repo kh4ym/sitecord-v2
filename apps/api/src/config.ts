@@ -16,4 +16,5 @@ export const config = {
   webDir: path.resolve(root, '../web/dist'),
   sessionDays: 30,
 }
-if (production && !config.databaseUrl) throw new Error('DATABASE_URL is required in production')
+// The embedded database is only used in production when asked for by name, as scripts/share.sh does.
+if (production && !config.databaseUrl && !env.PGLITE_DIR) throw new Error('DATABASE_URL is required in production')
