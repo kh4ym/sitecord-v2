@@ -24,6 +24,12 @@ for port in 80 443; do
   iptables -C $rule 2> /dev/null || iptables -I $rule
 done
 
+# Another web server here would keep SiteCord from starting. Say which, rather than stopping it: it may be wanted.
+for port in 80 443; do
+  other=$(ss -Hltnp "sport = :$port" | grep -v docker-proxy || true)
+  [[ -z $other ]] || { echo "Port $port is already used by another program on this server: $other" >&2; exit 1; }
+done
+
 # The smallest free server has 1 GB of memory, too little to build the app without some room on disk.
 if [[ $(awk '/MemTotal/ {print $2}' /proc/meminfo) -lt 2500000 && -z $(swapon --noheadings) ]]; then
   echo "Adding 3 GB of swap..."

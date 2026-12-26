@@ -55,19 +55,18 @@ for a change that failed, and an app that lost its connection catches up when it
 English text is the key and `packages/shared/src/urdu.ts` holds the Urdu, so a missing line fails the type check.
 History and alerts are saved as sentences with blanks, so two people can read the same event in different languages.
 
-## Deploy with Docker
+## Deploy
 
-On a server with Docker, such as an Oracle Cloud VM (Intel or ARM):
-
-1. Point your domain at the server, and open ports 80 and 443 in both the Oracle security list and the server's own firewall.
-2. Copy `.env.example` to `.env`. Set `POSTGRES_PASSWORD` and `SITE_ADDRESS`, and set `DEMO_MODE=false` for real use.
-3. Start it:
+[DEPLOY.md](DEPLOY.md) goes through it step by step on Oracle Cloud. In short, for any Ubuntu server you can reach over SSH:
 
 ```bash
-docker compose up --build --detach --wait
+bash scripts/deploy.sh ubuntu@SERVER-IP YOUR-DOMAIN   # the first time
+bash scripts/deploy.sh                                # every update
 ```
 
-That runs PostgreSQL, SiteCord and Caddy, which gets and renews the HTTPS certificate. Data lives in the `db` volume.
+That runs PostgreSQL, SiteCord, daily backups and Caddy, which gets and renews the HTTPS certificate. Data lives in the `db` volume.
+Sample accounts are off there. To run the containers by hand instead, copy `.env.example` to `.env`, fill it in and use
+`docker compose up --build --detach --wait`.
 
 ### Backups
 
@@ -81,7 +80,7 @@ bash scripts/restore.sh sitecord-....dump      # put one back
 ```
 
 Restoring loads the copy next to the live data and swaps it in only if all of it loads, after saving what was live before.
-**These copies are on the same server.** Copy the folder somewhere else regularly too, or losing the server loses both.
+**These copies are on the same server.** Run `bash scripts/fetch-backup.sh` on your own computer regularly, or losing the server loses both.
 The files hold everyone's data, so keep them private.
 
 ### Someone forgot their password
