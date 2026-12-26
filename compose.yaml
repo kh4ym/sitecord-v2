@@ -45,7 +45,8 @@ services:
     init: true
     logging: *logs
     depends_on:
-      db: { condition: service_healthy }
+      # Not just the database: before the app has set up its tables, the first copy would be empty.
+      app: { condition: service_healthy }
     environment:
       PGHOST: db
       PGUSER: sitecord

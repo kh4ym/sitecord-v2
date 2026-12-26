@@ -6,14 +6,17 @@ cd "$(dirname "$0")/.."
 query() { docker compose exec -T db psql -U sitecord -d sitecord -Atc "$1"; }
 count() { query "SELECT (SELECT count(*) FROM users) || ' people, ' || (SELECT count(*) FROM houses) || ' houses, ' || (SELECT coalesce(md5(string_agg(md5(p::text), '' ORDER BY id)), '-') FROM photos p) || ' photos'"; }
 
+# The automatic first copy already holds the app's tables.
+docker compose exec -T backup sh -c 'pg_restore --list "$(ls -r /backups/sitecord-*.dump | tail -1)"' | grep -q 'TABLE DATA public users'
+
 before=$(count)
 echo "before: $before"
 docker compose exec -T backup sh /backup.sh now
 copy=$(docker compose exec -T backup sh -c 'cd /backups && ls -r sitecord-*.dump | head -1')
 
 # Something goes badly wrong.
-query 'DELETE FROM photos; DELETE FROM houses; DELETE FROM users' > /dev/null
-[[ $(count) != "$before" ]]
+query 'DROP SCHEMA public CASCADE; CREATE SCHEMA public' > /dev/null
+if count 2> /dev/null; then echo "the data was not removed" >&2; exit 1; fi
 
 bash scripts/restore.sh "$copy" --yes
 [[ $(count) == "$before" ]] || { echo "not the same after restoring: $(count)" >&2; exit 1; }
