@@ -20,6 +20,9 @@ get "${json[@]}" -X PATCH -d '{"budgetPaisa":1800000000,"site":{"lat":31.47,"lng
 # A tiny PNG, uploaded and read back, shows photos survive real PostgreSQL.
 printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 --decode > "$dir/p.png"
 photo=$(get -b "$dir/a" -H 'Content-Type: image/png' --data-binary "@$dir/p.png" "$url/api/houses/$id/photos" | node -p 'JSON.parse(require("fs").readFileSync(0)).id')
+# An owner reports the work only after saying they run it themselves.
+[[ $(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' "${json[@]}" -d "{\"id\":\"$id\",\"body\":\"Too soon\"}" "$url/api/houses/$id/updates") == 403 ]]
+get "${json[@]}" -X PATCH -d '{"selfRun":true}' "$url/api/houses/$id" | grep '"selfRun":true' > /dev/null
 get "${json[@]}" -d "{\"id\":\"$(node -p 'crypto.randomUUID()')\",\"body\":\"Check\",\"photoIds\":[\"$photo\"]}" "$url/api/houses/$id/updates" > /dev/null
 get -b "$dir/a" "$url/api/houses/$id/photos/$photo" | cmp - "$dir/p.png"
 get "${json[@]}" -X POST "$url/api/houses/$id/archive" > /dev/null
