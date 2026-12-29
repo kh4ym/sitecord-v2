@@ -52,6 +52,15 @@ test('every link between entities is a foreign key, with the same rule for delet
   assert.deepEqual(inTypeorm.sort(), real.map((r) => `${r.from}.${r.col} -> ${r.to}${r.cascades ? ' cascades' : ''}`).sort())
 })
 
+test('big numbers from the database reach the app as the web app expects them', async () => {
+  const { id: house } = (await owner.send('GET', '/houses')).body.find((h: { name: string }) => h.name.startsWith('DHA'))
+  const { recent } = (await owner.send('GET', `/houses/${house}/home`)).body
+  assert.equal(typeof recent[0].id, 'string')
+  const money = (await owner.send('GET', `/houses/${house}/money`)).body
+  assert.deepEqual([money.budgetPaisa, money.approvedPaisa, money.costs[0].amountPaisa].map((n) => typeof n), ['number', 'number', 'number'])
+  assert.match(money.costs[0].spentOn, /^\d{4}-\d\d-\d\d$/)
+})
+
 test('relations load, and a password hash never comes along unasked', async () => {
   const user = await typeorm.getRepository(User).findOneOrFail({ where: { name: (await owner.send('GET', '/auth/me')).body.name }, relations: { notifications: true } })
   assert.ok(user.notifications.length > 0)

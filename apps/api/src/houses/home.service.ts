@@ -27,7 +27,7 @@ export class HomeService {
     const toCheck = { houseId: h.id, removedAt: IsNull(), needsCheck: true, doneAt: Not(IsNull()), doneById: Not(IsNull()), passed: IsNull() }
 
     if (can(h.role, 'decide')) {
-      for (const j of await this.db.find(JoinRequest, { where: { houseId: h.id, status: 'PENDING', awaiting: 'OWNER' }, relations: { user: true } }))
+      for (const j of await this.db.find(JoinRequest, { where: { houseId: h.id, status: 'PENDING', awaiting: 'OWNER' }, relations: { user: true }, order: { createdAt: 'ASC' } }))
         add(j.id, { t: '{name} wants to join', p: { name: j.user.name } }, { t: 'Say yes or no' }, 'people')
       for (const c of await this.db.find(Cost, { where: { houseId: h.id, status: 'PENDING' }, relations: { addedBy: true }, order: { createdAt: 'ASC' } }))
         add(c.id, c.what, { t: 'Cost to approve, from {name}', p: { name: c.addedBy.name } }, 'money')
@@ -44,7 +44,7 @@ export class HomeService {
     for (const r of await this.requestsFor(userId, h)) add(r.id, r.title, r.mine ? { t: '{name} replied', p: { name: r.answered! } } : { t: ASKS[r.kind]!, p: { name: r.name } }, `requests?open=${r.id}`)
 
     const recent = await this.db.find(HouseEvent, { where: { houseId: h.id, ...(!can(h.role, 'viewBudget') && { aboutMoney: false }) }, order: { id: 'DESC' }, take: 100 })
-    return { waiting, recent: recent.map(({ id, text, msg, createdAt }) => ({ id, text, msg, createdAt: createdAt as unknown as string })) }
+    return { waiting, recent: recent.map(({ id, text, msg, createdAt }) => ({ id: String(id), text, msg, createdAt: createdAt as unknown as string })) }
   }
 
   /** Approvals wait for the owner. A question or problem waits for everyone else until someone answers, then for whoever asked. */

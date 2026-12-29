@@ -26,10 +26,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      # The tests above use the embedded database. This is the same kind the live site has.
-      - name: NestJS and TypeORM on a real PostgreSQL server
-        run: node --enable-source-maps --test apps/api/dist/test/nest.test.js
-        env: { DATABASE_URL: 'postgres://postgres:checksonly@localhost:5432/postgres' }
+      # The tests above use the embedded database. The live site has a real server, so all of them run on one too.
+      - name: Every test again, on a real PostgreSQL server
+        run: bash scripts/test-postgres.sh postgres://postgres:checksonly@localhost:5432
       - run: npm run build
 
   # Starts the real containers and checks sign-in and live updates through HTTPS.
