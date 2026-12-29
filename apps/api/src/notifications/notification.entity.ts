@@ -1,5 +1,6 @@
 import type { Msg, Text } from '@sitecord/shared'
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm'
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm'
+import { CreatedAt, Moment, Ref } from '../db/columns.ts'
 import { House } from '../houses/house.entity.ts'
 import { User } from '../users/user.entity.ts'
 
@@ -8,14 +9,14 @@ export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id!: string
 
-  @Column('uuid', { name: 'user_id' })
+  @Ref('user_id')
   userId!: string
 
   @ManyToOne(() => User, (u) => u.notifications, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user!: Relation<User>
 
-  @Column('uuid', { name: 'house_id', nullable: true })
+  @Ref('house_id', { nullable: true })
   houseId!: string | null
 
   @ManyToOne(() => House, { nullable: true })
@@ -35,9 +36,9 @@ export class Notification {
   @Column('text', { nullable: true })
   link!: string | null
 
-  @Column('timestamptz', { name: 'read_at', nullable: true })
+  @Moment('read_at')
   readAt!: Date | null
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreatedAt()
   createdAt!: Date
 }

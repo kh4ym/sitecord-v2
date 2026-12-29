@@ -4,7 +4,7 @@ import { publish } from './hub.ts'
 
 export const NOTIFICATION_COLUMNS = 'id, house_id AS "houseId", title, body, msg, link, read_at AS "readAt", created_at AS "createdAt"'
 
-interface Message {
+export interface Message {
   houseId?: string
   title: Msg
   body?: Text

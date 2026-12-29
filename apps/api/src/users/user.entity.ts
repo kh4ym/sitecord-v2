@@ -1,5 +1,8 @@
 import type { Lang } from '@sitecord/shared'
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm'
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm'
+import { Session } from '../auth/session.entity.ts'
+import { CreatedAt } from '../db/columns.ts'
+import { HouseMember } from '../houses/house-member.entity.ts'
 import { Notification } from '../notifications/notification.entity.ts'
 
 @Entity('users')
@@ -20,8 +23,14 @@ export class User {
   @Column('text', { default: 'en' })
   language!: Lang
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreatedAt()
   createdAt!: Date
+
+  @OneToMany(() => Session, (s) => s.user)
+  sessions!: Relation<Session>[]
+
+  @OneToMany(() => HouseMember, (m) => m.user)
+  houses!: Relation<HouseMember>[]
 
   @OneToMany(() => Notification, (n) => n.user)
   notifications!: Relation<Notification>[]

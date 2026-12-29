@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common'
 import type { User } from '@sitecord/shared'
-import { CurrentUser } from '../common/current-user.decorator.ts'
+import { CurrentUser } from '../auth/signed-in.ts'
 import { MarkReadDto } from './mark-read.dto.ts'
 import { NotificationsService } from './notifications.service.ts'
 

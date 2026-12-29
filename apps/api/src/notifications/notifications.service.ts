@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { IsNull, Repository } from 'typeorm'
+import { IsNull, Repository, type EntityManager } from 'typeorm'
 import { sqlIn } from '../db/data-source.ts'
 import { publish } from '../realtime/hub.ts'
+import { notify, type Message } from '../realtime/notify.ts'
 import { Notification } from './notification.entity.ts'
 
 @Injectable()
@@ -26,5 +27,10 @@ export class NotificationsService {
       await tx.update(Notification, { userId, readAt: IsNull(), ...(id && { id }) }, { readAt: () => 'now()' })
       await publish(sqlIn(tx), [userId], { type: 'notifications.read' })
     })
+  }
+
+  /** Saves a notification for each person and sends it to their open apps. Always inside the change's own transaction. */
+  async send(tx: EntityManager, userIds: string[], message: Message): Promise<void> {
+    await notify(sqlIn(tx), userIds, message)
   }
 }

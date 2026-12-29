@@ -38,14 +38,18 @@ test('one notification can be marked as read, and never someone else’s', async
   assert.equal(await unread(), 0)
 })
 
-test('every entity matches its table', async () => {
-  const columns = await db.q('SELECT table_name, column_name, is_nullable FROM information_schema.columns WHERE table_schema = current_schema()')
-  for (const e of typeorm.entityMetadatas)
-    for (const c of e.columns) {
-      const real = columns.find((r) => r.table_name === e.tableName && r.column_name === c.databaseName)
-      assert.ok(real, `${e.tableName}.${c.databaseName} is not in the database`)
-      assert.equal(real.is_nullable === 'YES', c.isNullable, `${e.tableName}.${c.databaseName} disagrees about being empty`)
-    }
+test('every table has an entity, and they agree on every column', async () => {
+  const real = await db.q('SELECT table_name, column_name, is_nullable, data_type FROM information_schema.columns WHERE table_schema = current_schema()')
+  const inTypeorm = typeorm.entityMetadatas.flatMap((e) => e.columns.map((c) => `${e.tableName}.${c.databaseName} ${c.isArray ? 'ARRAY' : typeorm.driver.normalizeType(c)} ${c.isNullable ? 'can be empty' : 'required'}`))
+  const inDatabase = real.filter((r) => r.table_name !== 'schema_migrations').map((r) => `${r.table_name}.${r.column_name} ${r.data_type} ${r.is_nullable === 'YES' ? 'can be empty' : 'required'}`)
+  assert.deepEqual(inTypeorm.sort(), inDatabase.sort())
+})
+
+test('every link between entities is a foreign key, with the same rule for deleting', async () => {
+  const real = await db.q(`SELECT c.conrelid::regclass::text AS "from", a.attname AS col, c.confrelid::regclass::text AS "to", c.confdeltype = 'c' AS cascades
+    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] WHERE c.contype = 'f'`)
+  const inTypeorm = typeorm.entityMetadatas.flatMap((e) => e.foreignKeys.map((k) => `${e.tableName}.${k.columnNames[0]} -> ${k.referencedEntityMetadata.tableName}${k.onDelete === 'CASCADE' ? ' cascades' : ''}`))
+  assert.deepEqual(inTypeorm.sort(), real.map((r) => `${r.from}.${r.col} -> ${r.to}${r.cascades ? ' cascades' : ''}`).sort())
 })
 
 test('relations load, and a password hash never comes along unasked', async () => {

@@ -9,7 +9,6 @@ import { config } from './config.ts'
 import { db } from './db/index.ts'
 import { answerFor } from './common/api-error.filter.ts'
 import { checkOrigin } from './lib/http.ts'
-import { authRoutes } from './routes/auth.ts'
 import { houseRoutes } from './routes/houses.ts'
 import { homeRoutes } from './routes/home.ts'
 import { moneyRoutes } from './routes/money.ts'
@@ -57,7 +56,6 @@ export async function createApp(): Promise<NestExpressApplication> {
     )
   })
   api.use(express.json({ limit: '200kb' }), checkOrigin, loadUser)
-  api.use('/auth', authRoutes)
   api.use('/houses', houseRoutes)
   api.use('/houses/:houseId', homeRoutes, workRoutes, moneyRoutes, requestRoutes, housePeopleRoutes)
   api.use(pushRoutes, peopleRoutes)

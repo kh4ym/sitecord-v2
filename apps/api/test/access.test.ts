@@ -77,7 +77,7 @@ const call = (b: typeof owner, route: string, body?: unknown) => {
 
 test('this file knows every route', () => {
   const dir = path.resolve(import.meta.dirname, '../../src/routes')
-  const prefix: Record<string, string> = { authRoutes: '/auth', houseRoutes: '/houses', pushRoutes: '', peopleRoutes: '' }
+  const prefix: Record<string, string> = { houseRoutes: '/houses', pushRoutes: '', peopleRoutes: '' }
   const express = readdirSync(dir).flatMap((f) => [...readFileSync(path.join(dir, f), 'utf8').matchAll(/^(\w+)\.(get|post|put|patch|delete)\('([^']+)'/gm)].map(([, router, method, url]) => `${method!.toUpperCase()} ${prefix[router!] ?? '/houses/:houseId'}${url === '/' ? '' : url}`))
   // NestJS controllers say their address in @Controller() and @Get() and so on.
   const src = path.resolve(dir, '..')
