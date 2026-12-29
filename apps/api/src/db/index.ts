@@ -1,7 +1,8 @@
 // One small API over a real PostgreSQL server (DATABASE_URL) or the embedded one (PGlite).
-import { mkdirSync } from 'node:fs'
+// TypeORM uses the same connections (see data-source.ts), so both can be used side by side.
 import pg from 'pg'
 import { config } from '../config.ts'
+import { LitePool } from './embedded.ts'
 
 export type Row = Record<string, any>
 export type Query = <T extends Row = Row>(sql: string, params?: unknown[]) => Promise<T[]>
@@ -15,12 +16,18 @@ interface Database {
   close(): Promise<void>
 }
 
-function openServer(url: string): Database {
-  const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, statement_timeout: 20_000 })
-  pool.on('error', (err) => console.error('database pool:', err.message))
+function openPool(url: string): pg.Pool {
+  const made = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, statement_timeout: 20_000 })
+  made.on('error', (err) => console.error('database pool:', err.message))
+  return made
+}
+/** Every connection to the database comes from here. */
+export const pool: pg.Pool | LitePool = config.databaseUrl ? openPool(config.databaseUrl) : await LitePool.open(config.embeddedDir)
+
+/** Listening needs a connection of its own, opened again whenever it drops. */
+function serverListener(url: string) {
   let listener: pg.Client | null = null
   let closing = false
-
   const listen = async (channel: string, fn: (payload: string) => void): Promise<void> => {
     const client = new pg.Client({ connectionString: url, keepAlive: true })
     let retrying = false
@@ -42,44 +49,36 @@ function openServer(url: string): Database {
       throw err
     }
   }
-
-  return {
-    q: async (sql, params) => (await pool.query(sql, params as any[])).rows,
-    exec: async (sql) => void (await pool.query(sql)),
-    async tx(fn) {
-      const client = await pool.connect()
-      try {
-        await client.query('BEGIN')
-        const result = await fn(async (sql, params) => (await client.query(sql, params as any[])).rows)
-        await client.query('COMMIT')
-        return result
-      } catch (err) {
-        await client.query('ROLLBACK').catch(() => {})
-        throw err
-      } finally {
-        client.release()
-      }
-    },
-    listen,
-    async close() {
-      closing = true
-      await listener?.end().catch(() => {})
-      await pool.end()
-    },
+  const stop = async () => {
+    closing = true
+    await listener?.end().catch(() => {})
   }
+  return { listen, stop }
 }
+const server = config.databaseUrl ? serverListener(config.databaseUrl) : null
 
-async function openEmbedded(dir: string): Promise<Database> {
-  const { PGlite } = await import('@electric-sql/pglite')
-  if (dir !== 'memory') mkdirSync(dir, { recursive: true })
-  const lite = await PGlite.create(dir === 'memory' ? undefined : dir)
-  return {
-    q: async (sql, params) => (await lite.query(sql, params as any[])).rows as any[],
-    exec: async (sql) => void (await lite.exec(sql)),
-    tx: (fn) => lite.transaction((t) => fn(async (sql, params) => (await t.query(sql, params as any[])).rows as any[])) as Promise<any>,
-    listen: async (channel, fn) => void (await lite.listen(channel, fn)),
-    close: () => lite.close(),
-  }
+let closed: Promise<void> | undefined
+export const db: Database = {
+  q: async (sql, params) => (await pool.query(sql, params as any[])).rows as any[],
+  exec: async (sql) => void (await (pool instanceof LitePool ? pool.lite.exec(sql) : pool.query(sql))),
+  async tx(fn) {
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      const result = await fn(async (sql, params) => (await client.query(sql, params as any[])).rows as any[])
+      await client.query('COMMIT')
+      return result
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw err
+    } finally {
+      client.release()
+    }
+  },
+  listen: async (channel, fn) => (pool instanceof LitePool ? void (await pool.lite.listen(channel, fn)) : server!.listen(channel, fn)),
+  close: () => (closed ??= (async () => {
+    await server?.stop()
+    // TypeORM may have closed it already.
+    if (pool instanceof LitePool || !pool.ending) await pool.end()
+  })()),
 }
-
-export const db: Database = config.databaseUrl ? openServer(config.databaseUrl) : await openEmbedded(config.embeddedDir)

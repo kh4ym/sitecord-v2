@@ -12,7 +12,7 @@ if curl -s "http://localhost:$port" > /dev/null; then echo "Something already ru
 
 npm run build > /dev/null
 # Runs as it would on the server: secure cookies, strict page rules, and limits counted per visitor.
-env NODE_ENV=production DATABASE_URL= PGLITE_DIR="$PWD/apps/api/.data/preview" DEMO_MODE=true PORT=$port node apps/api/src/server.ts &
+env NODE_ENV=production DATABASE_URL= PGLITE_DIR="$PWD/apps/api/.data/preview" DEMO_MODE=true PORT=$port node apps/api/dist/src/server.js &
 server=$!
 trap 'kill $server 2> /dev/null || true' EXIT
 curl -fs --retry 40 --retry-delay 1 --retry-all-errors "http://localhost:$port/api/health" > /dev/null

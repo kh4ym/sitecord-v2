@@ -12,7 +12,7 @@ test('every Urdu sentence keeps the same blanks as the English one', () => {
 })
 
 test('everything the server can say has Urdu', () => {
-  const src = path.resolve(import.meta.dirname, '../src')
+  const src = path.resolve(import.meta.dirname, '../../src')
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(path.join(src, f), 'utf8'))
   files.push(readFileSync(path.resolve(src, '../../../packages/shared/src/schemas.ts'), 'utf8'))
   const text = `('[^'\\n]+'|"[^"\\n]+")`

@@ -1,7 +1,7 @@
 name: Checks
 on:
   push:
-    branches: [main]
+    branches: [main, nestjs]
   pull_request:
 permissions:
   contents: read
@@ -13,6 +13,12 @@ jobs:
   code:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: checksonly }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -20,6 +26,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      # The tests above use the embedded database. This is the same kind the live site has.
+      - name: NestJS and TypeORM on a real PostgreSQL server
+        run: node --enable-source-maps --test apps/api/dist/test/nest.test.js
+        env: { DATABASE_URL: 'postgres://postgres:checksonly@localhost:5432/postgres' }
       - run: npm run build
 
   # Starts the real containers and checks sign-in and live updates through HTTPS.
@@ -41,6 +51,8 @@ jobs:
       - run: docker compose up --build --detach --wait --wait-timeout 180
       - run: bash scripts/check-deploy.sh https://localhost:8443
       - run: bash scripts/check-backup.sh
+      - name: Memory each part uses
+        run: docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' && docker images --format 'table {{.Repository}}\t{{.Size}}'
       - if: failure()
         run: docker compose logs
 

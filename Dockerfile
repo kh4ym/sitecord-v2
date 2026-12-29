@@ -15,9 +15,10 @@ FROM base
 ENV NODE_ENV=production PORT=4000
 RUN npm ci --omit=dev --no-audit --no-fund -w @sitecord/api -w @sitecord/shared && npm cache clean --force
 COPY packages/shared packages/shared
-COPY apps/api/src apps/api/src
+COPY apps/api/src/db/migrations apps/api/src/db/migrations
+COPY --from=build /app/apps/api/dist/src apps/api/dist/src
 COPY --from=build /app/apps/web/dist apps/web/dist
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=4s --start-period=20s CMD wget -qO- http://127.0.0.1:4000/api/health || exit 1
-CMD ["node", "apps/api/src/server.ts"]
+CMD ["node", "--enable-source-maps", "apps/api/dist/src/server.js"]

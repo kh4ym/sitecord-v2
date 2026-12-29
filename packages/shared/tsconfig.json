@@ -1,1 +1,5 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": [] }, "include": ["src"] }
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": [], "noEmit": false, "composite": true, "emitDeclarationOnly": true, "rootDir": "src", "outDir": "dist" },
+  "include": ["src"]
+}

@@ -4,17 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=../../.env src/server.ts",
-    "start": "node src/server.ts",
-    "seed": "node --env-file-if-exists=../../.env src/seed.ts",
-    "typecheck": "tsc -p .",
-    "test": "node --test --test-concurrency=4 \"test/*.test.ts\""
+    "build": "tsc -b",
+    "dev": "node dev.mjs",
+    "start": "node dist/src/server.js",
+    "seed": "tsc -b && node --env-file-if-exists=../../.env dist/src/seed.js",
+    "typecheck": "tsc -b",
+    "test": "tsc -b && node --enable-source-maps --test --test-concurrency=4 \"dist/test/*.test.js\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/platform-express": "^12.8.0",
+    "@nestjs/typeorm": "^12.0.4",
     "@sitecord/shared": "*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
     "express": "^5.3.0",
     "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4",
     "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { config } from '../config.ts'
 import { db } from './index.ts'
 
-const dir = path.join(import.meta.dirname, 'migrations')
+const dir = config.migrationsDir
 
 /** Applies each new SQL file once, in order. The lock makes two servers starting together safe. */
 export async function migrate(): Promise<void> {

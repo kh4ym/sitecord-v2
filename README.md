@@ -93,7 +93,7 @@ The files hold everyone's data, so keep them private.
 There is no email sending, so there is no reset link. After checking who is asking, give them a temporary password:
 
 ```bash
-docker compose exec app node apps/api/src/reset-password.ts person@example.com
+docker compose exec app node apps/api/dist/src/reset-password.js person@example.com
 ```
 
 ## What people do

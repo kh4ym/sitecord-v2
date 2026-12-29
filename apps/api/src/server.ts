@@ -11,7 +11,9 @@ await backfillTasks()
 if (config.demo) await seedDemo()
 await startHub()
 
-const server = createApp().listen(config.port, () => console.log(`SiteCord API on :${config.port}`))
+const app = await createApp()
+const server = await app.listen(config.port)
+console.log(`SiteCord API on :${config.port}`)
 // Every hour: clear ended sessions, old invites, and photos that were uploaded but never posted.
 const sweep = setInterval(async () => {
   try {
@@ -30,6 +32,7 @@ async function stop() {
   clearInterval(sweep)
   stopHub()
   server.close(async () => {
+    await app.close()
     await db.close()
     process.exit(0)
   })

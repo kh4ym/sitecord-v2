@@ -1,16 +1,19 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { NestFactory } from '@nestjs/core'
+import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-express'
 import express, { type ErrorRequestHandler } from 'express'
+import { AppModule } from './app.module.ts'
 import { loadUser } from './auth/sessions.ts'
 import { config } from './config.ts'
 import { db } from './db/index.ts'
-import { HttpError, notFound } from './lib/errors.ts'
+import { answerFor } from './common/api-error.filter.ts'
 import { checkOrigin } from './lib/http.ts'
 import { authRoutes } from './routes/auth.ts'
 import { houseRoutes } from './routes/houses.ts'
 import { homeRoutes } from './routes/home.ts'
 import { moneyRoutes } from './routes/money.ts'
-import { notificationRoutes } from './routes/notifications.ts'
+import { pushRoutes } from './routes/push.ts'
 import { housePeopleRoutes, peopleRoutes } from './routes/people.ts'
 import { requestRoutes } from './routes/requests.ts'
 import { workRoutes } from './routes/work.ts'
@@ -26,7 +29,8 @@ const CSP = [
   "form-action 'self'",
 ].join('; ')
 
-export function createApp() {
+/** The routes still written for Express run first; whatever they don't know goes on to NestJS. */
+export async function createApp(): Promise<NestExpressApplication> {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', config.production ? 1 : false) // Caddy sits in front
@@ -56,28 +60,24 @@ export function createApp() {
   api.use('/auth', authRoutes)
   api.use('/houses', houseRoutes)
   api.use('/houses/:houseId', homeRoutes, workRoutes, moneyRoutes, requestRoutes, housePeopleRoutes)
-  api.use(notificationRoutes, peopleRoutes)
-  api.use(() => {
-    throw notFound()
-  })
+  api.use(pushRoutes, peopleRoutes)
   app.use('/api', api)
 
   if (existsSync(config.webDir)) {
     app.use('/assets', express.static(path.join(config.webDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     app.use(express.static(config.webDir))
-    app.get('/{*path}', (_req, res) => res.sendFile('index.html', { root: config.webDir }))
+    app.get(/^\/(?!api(\/|$))/, (_req, res) => res.sendFile('index.html', { root: config.webDir }))
   }
 
   const onError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)
-    if (err instanceof HttpError) {
-      res.status(err.status).json({ code: err.code, message: err.message, fields: err.fields })
-      return
-    }
-    const status = typeof err?.status === 'number' && err.status < 500 ? err.status : 500
-    if (status === 500) console.error(req.method, req.path, err)
-    res.status(status).json({ code: status === 500 ? 'INTERNAL' : 'BAD_REQUEST', message: status === 500 ? 'Something went wrong on our side. Try again.' : 'That request could not be read' })
+    const { status, body } = answerFor(err, `${req.method} ${req.path}`)
+    res.status(status).json(body)
   }
   app.use(onError)
-  return app
+
+  // The JSON above is already read, so NestJS must not read it again.
+  const nest = await NestFactory.create<NestExpressApplication>(AppModule, new ExpressAdapter(app), { bodyParser: false, logger: ['error', 'warn'], abortOnError: false })
+  nest.setGlobalPrefix('api')
+  return nest
 }

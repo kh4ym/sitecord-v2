@@ -15,8 +15,8 @@ export async function boot() {
   await migrate()
   await seedDemo()
   await startHub()
-  const server = createApp().listen(0)
-  await new Promise((ok) => server.once('listening', ok))
+  const app = await createApp()
+  const server = await app.listen(0)
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
 
   /** One browser: keeps its own cookie. */
@@ -78,7 +78,8 @@ export async function boot() {
     stopHub()
     server.closeAllConnections()
     await new Promise((ok) => server.close(ok))
+    await app.close()
     await db.close()
   }
-  return { browser, db, stop }
+  return { app, browser, db, stop }
 }
