@@ -1,6 +1,7 @@
 import type { Lang, Msg, Text } from './i18n.ts'
 import type { Location } from './location.ts'
 import type { Role } from './roles.ts'
+import type { Doing, Trade, Skill } from './trades.ts'
 import type { CostCategory, RequestKind } from './schemas.ts'
 
 export interface User {
@@ -45,6 +46,10 @@ export interface HouseSummary {
   /** The owner has no contractor and reports the work themselves. */
   selfRun: boolean
   role: Role
+  /** This person's trade, if they are a contractor. */
+  trade: Trade | null
+  /** The work this person may report here. */
+  trades: readonly Skill[]
 }
 
 export interface ArchivedHouse {
@@ -53,10 +58,9 @@ export interface ArchivedHouse {
   city: string
 }
 
-export interface Member {
+export interface Member extends Doing {
   id: string
   name: string
-  role: Role
   joinedAt: string
 }
 
@@ -90,6 +94,7 @@ export type LiveEvent =
 export interface Task {
   id: string
   stage: string
+  trade: Skill
   title: string
   done: boolean
   doneBy: string | null
@@ -104,6 +109,8 @@ export interface Task {
 }
 export interface Update {
   id: string
+  /** Null for general news. */
+  trade: Skill | null
   author: string
   body: string
   workers: number | null
@@ -173,6 +180,8 @@ export interface Join {
   city: string
   person: string
   role: Role
+  trade: Trade | null
+  scopes: Skill[] | null
   /** Who has to answer. */
   awaiting: 'OWNER' | 'PERSON'
   note: string | null
@@ -182,6 +191,8 @@ export interface InviteInfo {
   houseName: string
   city: string
   role: Role
+  trade: Trade | null
+  scopes: Skill[] | null
   invitedBy: string
 }
 export interface InspectorProfile {

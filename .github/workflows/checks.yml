@@ -1,7 +1,7 @@
 name: Checks
 on:
   push:
-    branches: [main, owner-view, sign-in]
+    branches: [main, owner-view, sign-in, trades]
   pull_request:
 permissions:
   contents: read

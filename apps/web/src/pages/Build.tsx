@@ -1,7 +1,8 @@
 import { list, t, tw } from '../lib/lang.ts'
-import { can, latinDigits, mayIn, stageKeys, stagesFor, updateEditSchema, updateSchema, type House, type Task, type Update } from '@sitecord/shared'
-import { Camera, Check, ChevronDown, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { WORK_LABELS, can, isSpecialist, latinDigits, mayIn, stageKeys, stagesFor, updateEditSchema, updateSchema, type House, type Skill, type Task, type Update } from '@sitecord/shared'
+import { ArrowLeft, Camera, Check, ChevronDown, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
 import { problemsIn, placeholders } from '../lib/check.ts'
 import { post } from '../lib/outbox.ts'
 import { Pending } from '../ui/Pending.tsx'
@@ -14,24 +15,39 @@ import { Card, SendProblem, TextArea, Title, useNewId, usePanel } from '../ui/pa
 import { Panel } from '../ui/Panel.tsx'
 import { NO_PHOTOS, PhotoPicker } from '../ui/Photos.tsx'
 import { showHouse } from './Houses.tsx'
-import { Progress } from './Progress.tsx'
+import { Progress, Stages } from './Progress.tsx'
+import { TradeMenu, useKeeper } from './TradeMenu.tsx'
+import { workAt } from '../lib/trades.ts'
 import { ConfirmRemove, NoInspector, UpdateList, awaitsCheck, hasInspector } from './site.tsx'
 import { follows } from '../lib/house.ts'
 
 export function Build() {
   const h = useCurrentHouse()
-  return follows(h) ? <Progress house={h} /> : <Work house={h} />
+  const asked = workAt(useParams().work)
+  // Someone hired for one kind of work has only that page.
+  const work = isSpecialist(h) ? h.trades[0] : asked
+  return follows(h) && !work ? <Progress house={h} /> : <Site key={work} house={h} work={work} />
 }
 
-function Work({ house: h }: { house: House }) {
+/** The page of one kind of work, or the whole site for people who look after more than one. */
+function Site({ house: h, work }: { house: House; work?: Skill }) {
+  const keeper = useKeeper(h)
   const { data, error, refetch } = useWork(h.id)
   const [adding, setAdding] = usePanel('new')
   const [editing, setEditing] = useState<Update | null>(null)
   useEffect(() => showScene('open', { ...showHouse(h), lifted: true }), [h])
-  const works = mayIn(h, 'doWork')
+  const works = mayIn(h, 'doWork') && (!work || h.trades.includes(work))
+  const tasks = data?.tasks.filter((x) => !work || x.trade === work) ?? []
+  const updates = data?.updates.filter((u) => !work || isSpecialist(h) || u.trade === work) ?? []
   return (
     <Column tight>
-      <Title>{t('Build')}</Title>
+      {work && !isSpecialist(h) && (
+        <Link to={`/h/${h.id}/build`} className="rise mb-2 inline-flex min-h-11 items-center gap-2 self-start font-bold text-accent-text">
+          <ArrowLeft size={18} aria-hidden className="rtl:-scale-x-100" /> {t('All work')}
+        </Link>
+      )}
+      <Title>{work ? tw(WORK_LABELS[work]) : t('Build')}</Title>
+      {work && !isSpecialist(h) && <p className="rise mt-1.5 text-ink-2">{!keeper(work) ? t('Nobody yet') : keeper(work) === t('You') ? t('You look after this') : t('Looked after by {names}', { names: keeper(work)! })}</p>}
       {works && (
         <Button className="rise mt-6 w-full" onClick={() => setAdding('1')}>
           <Camera size={19} aria-hidden /> {t('Add an update')}
@@ -46,16 +62,16 @@ function Work({ house: h }: { house: House }) {
         <Skeleton className="mt-4 h-72" />
       ) : (
         <>
-          {data.tasks.some(awaitsCheck) && <NoInspector house={h} />}
-          <Steps house={h} tasks={data.tasks} />
+          {tasks.some(awaitsCheck) && <NoInspector house={h} />}
+          {!work && h.role !== 'INSPECTOR' ? <TradeMenu house={h} tasks={tasks} /> : works || can(h.role, 'check') ? <Steps house={h} tasks={tasks} work={work} /> : <Stages house={h} tasks={tasks} />}
           <Card title={t('Updates')}>
-            {data.updates.length === 0 && <p className="text-ink-2">{works ? t('Nothing yet. Add the first photo from the site.') : t('Nothing yet. Updates from the site appear here.')}</p>}
-            <UpdateList house={h} updates={data.updates} onEdit={setEditing} />
+            {updates.length === 0 && <p className="text-ink-2">{works ? t('Nothing yet. Add the first photo from the site.') : t('Nothing yet. Updates from the site appear here.')}</p>}
+            <UpdateList house={h} updates={updates} onEdit={setEditing} />
           </Card>
         </>
       )}
       <Panel open={!!adding && works} onClose={() => setAdding(null)} title={t('Add an update')}>
-        <UpdateForm house={h} tasks={data?.tasks ?? []} close={() => setAdding(null)} />
+        <UpdateForm house={h} work={work} tasks={tasks.filter((x) => h.trades.includes(x.trade))} close={() => setAdding(null)} />
       </Panel>
       <Panel open={!!editing} onClose={() => setEditing(null)} title={t('Correct this update')}>
         {editing && <EditUpdate house={h} update={editing} close={() => setEditing(null)} />}
@@ -113,7 +129,7 @@ const WorkersField = ({ value, onChange, error }: { value: string; onChange: (v:
   <Field label={t('Workers on site (optional)')} inputMode="numeric" value={value} onChange={(e) => onChange(latinDigits(e.target.value).replace(/\D/g, '').slice(0, 3))} error={error} />
 )
 
-function UpdateForm({ house, tasks, close }: { house: House; tasks: Task[]; close: () => void }) {
+function UpdateForm({ house, work, tasks, close }: { house: House; work?: Skill; tasks: Task[]; close: () => void }) {
   const id = useNewId()
   const [photos, setPhotos] = useState(NO_PHOTOS)
   const [note, setNote] = useState('')
@@ -121,10 +137,11 @@ function UpdateForm({ house, tasks, close }: { house: House; tasks: Task[]; clos
   const [picked, setPicked] = useState<string[]>([])
   const [tried, setTried] = useState(false)
   // Only what could plausibly be finished today: the stage being built, and the next once it is nearly done.
-  const [now, next] = stageKeys(house.floors).slice(house.stageIndex, house.stageIndex + 2)
+  const stages = stageKeys(house.floors)
+  const [now, next] = work ? stages.filter((s) => tasks.some((x) => !x.done && x.stage === s)) : stages.slice(house.stageIndex, house.stageIndex + 2)
   const left = (stage?: string) => tasks.filter((x) => !x.done && x.stage === stage)
   const open = left(now).length > 1 ? left(now) : [...left(now), ...left(next)]
-  const body = { id, body: note, workers: workers ? Number(workers) : null, taskIds: picked }
+  const body = { id, body: note, workers: workers ? Number(workers) : null, taskIds: picked, trade: work ?? null }
   const problems = problemsIn(updateSchema, { ...body, photoIds: placeholders(photos.blobs) })
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -159,14 +176,15 @@ function UpdateForm({ house, tasks, close }: { house: House; tasks: Task[]; clos
   )
 }
 
-function Steps({ house, tasks }: { house: House; tasks: Task[] }) {
+function Steps({ house, tasks, work }: { house: House; tasks: Task[]; work?: Skill }) {
   const names = stagesFor(house.floors)
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const works = mayIn(house, 'doWork')
+  const works = !!work && house.trades.includes(work)
   // Until someone chooses, show the stage being built, or whichever is waiting for this inspector.
   const waiting = can(house.role, 'check') ? tasks.find(awaitsCheck)?.stage : undefined
-  const shown = open ?? waiting ?? stageKeys(house.floors)[house.stageIndex]
+  const stages = stageKeys(house.floors)
+  const shown = open ?? waiting ?? (work ? stages.find((s) => tasks.some((x) => x.stage === s && !x.done)) : stages[house.stageIndex])
   return (
     <Card
       title={t('Steps')}
@@ -179,11 +197,14 @@ function Steps({ house, tasks }: { house: House; tasks: Task[] }) {
         )
       }
     >
+      {tasks.length === 0 && <p className="px-3 pb-3 text-ink-2">{t('No steps yet')}</p>}
       <ol>
-        {stageKeys(house.floors).map((key, i) => {
+        {stages.map((key, i) => {
           const mine = tasks.filter((x) => x.stage === key)
+          // A page about one kind of work shows only the stages it has something in, until steps are being added.
+          if (work && !mine.length && !editing) return null
           const done = mine.filter((x) => x.done).length
-          const complete = done === mine.length
+          const complete = mine.length > 0 && done === mine.length
           const isOpen = shown === key
           return (
             <li key={key}>
@@ -200,7 +221,7 @@ function Steps({ house, tasks }: { house: House; tasks: Task[] }) {
                   {mine.map((x) => (
                     <Step key={x.id} house={house} task={x} editing={editing} />
                   ))}
-                  {editing && <AddStep house={house} stage={key} />}
+                  {editing && work && <AddStep house={house} stage={key} work={work} />}
                 </ul>
               )}
             </li>
@@ -215,7 +236,7 @@ function Step({ house, task, editing }: { house: House; task: Task; editing: boo
   const send = useSend()
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const works = mayIn(house, 'doWork')
+  const works = house.trades.includes(task.trade)
   const path = `/houses/${house.id}/tasks/${task.id}`
   // The tick moves at once and is corrected if the server disagrees.
   const done = send.isPending && send.variables.method === 'PATCH' ? !task.done : task.done
@@ -293,12 +314,12 @@ function CheckForm({ path, close }: { path: string; close: () => void }) {
   )
 }
 
-function AddStep({ house, stage }: { house: House; stage: string }) {
+function AddStep({ house, stage, work }: { house: House; stage: string; work: Skill }) {
   const send = useSend()
   const [title, setTitle] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    send.mutate({ path: `/houses/${house.id}/tasks`, body: { id: crypto.randomUUID(), stage, title } }, { onSuccess: () => setTitle('') })
+    send.mutate({ path: `/houses/${house.id}/tasks`, body: { id: crypto.randomUUID(), stage, title, trade: work } }, { onSuccess: () => setTitle('') })
   }
   return (
     <li className="p-3">

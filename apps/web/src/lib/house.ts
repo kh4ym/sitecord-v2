@@ -15,4 +15,5 @@ export function nameFor(widthFt: number, depthFt: number, city: string): string 
 
 /** An owner who sees how the work is going, and leaves reporting it to others. */
 export const follows = (h: HouseSummary) => h.role === 'OWNER' && !mayIn(h, 'doWork')
+/** Whether a contractor is here at all, for any work. */
 export const hasContractor = (h: House) => h.members.some((m) => m.role === 'CONTRACTOR')

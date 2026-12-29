@@ -90,6 +90,7 @@ function App() {
       <Route path="/h/:houseId" element={<HouseShell />}>
         <Route index element={<HouseHome />} />
         <Route path="build" element={<Build />} />
+        <Route path="build/:work" element={<Build />} />
         <Route path="money" element={<Money />} />
         <Route path="requests" element={<Requests />} />
         <Route path="people" element={<People />} />

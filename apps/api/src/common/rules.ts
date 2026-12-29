@@ -2,7 +2,7 @@
 // test/dto.test.ts fails if the two ever disagree.
 import { applyDecorators } from '@nestjs/common'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested, registerDecorator, type ValidationArguments } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested, registerDecorator, type ValidationArguments } from 'class-validator'
 import { z } from 'zod'
 
 /** Text without the spaces around it. The first broken rule is the one shown, so the friendliest comes first. */
@@ -29,6 +29,8 @@ export const Whole = ({ min, max, low, high }: { min: number; max: number; low?:
 export const Between = (min: number, max: number) => applyDecorators(Min(min), Max(max), IsNumber())
 export const YesNo = () => IsBoolean()
 export const OneOf = (values: readonly string[]) => IsIn(values)
+/** A list where every one is from the given values. */
+export const Some = (values: readonly string[], short: string) => applyDecorators(ArrayMinSize(1, { message: short }), ArrayMaxSize(values.length), IsIn(values, { each: true }), IsArray())
 export const Id = () => IsUUID('all', { message: 'Not found' })
 export const Ids = (max: number, long?: string) => applyDecorators(ArrayMaxSize(max, { message: long }), IsUUID('all', { each: true, message: 'Not found' }), IsArray())
 export const Day = (message: string) => applyDecorators(Matches(z.regexes.date, { message }), IsString())

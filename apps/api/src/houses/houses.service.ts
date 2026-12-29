@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { canChangeFloors, defaultHouseName, plotProblem, type ArchivedHouse, type House as FullHouse, type HouseSummary, type User } from '@sitecord/shared'
+import { canChangeFloors, defaultHouseName, plotProblem, uncovered, type ArchivedHouse, type House as FullHouse, type HouseSummary, type User } from '@sitecord/shared'
 import { IsNull, Not, Repository } from 'typeorm'
 import { invalid } from '../common/validation.ts'
 import { addOnce } from '../db/data-source.ts'
 import { HistoryService } from '../history/history.service.ts'
 import { conflict, notFound } from '../lib/errors.ts'
 import { NotificationsService } from '../notifications/notifications.service.ts'
-import { HouseAccess, summaryFor } from './house-access.service.ts'
+import { HouseAccess } from './house-access.service.ts'
 import { HouseMember } from './house-member.entity.ts'
 import { CreateHouseDto, UpdateHouseDto } from './house.dto.ts'
 import { House } from './house.entity.ts'
@@ -26,7 +26,7 @@ export class HousesService {
 
   async list(userId: string): Promise<HouseSummary[]> {
     const mine = await this.members.find({ where: { userId, removedAt: IsNull(), house: { archivedAt: IsNull() } }, relations: { house: true }, order: { house: { createdAt: 'DESC' } } })
-    return mine.map(summaryFor)
+    return this.access.summaries(mine)
   }
 
   async archived(userId: string): Promise<ArchivedHouse[]> {
@@ -64,7 +64,8 @@ export class HousesService {
       if (!canChangeFloors(h.stageIndex, h.floors, floors)) throw wrong('floors', 'The build has gone too far to change the number of floors')
       if (stage > floors + 3) throw wrong('startStage', 'That stage does not exist for this house')
 
-      if ((change.selfRun || (startStage !== undefined && h.startSet)) && (await this.access.hasContractor(h.id, tx))) throw conflict('Your contractor reports the progress of this house')
+      const hired = await this.access.contractors(h.id, tx)
+      if ((change.selfRun && !uncovered(hired).length) || (startStage !== undefined && h.startSet && hired.length)) throw conflict('Your contractor reports the progress of this house')
 
       await tx.update(House, h.id, { ...plain, ...(site !== undefined && { siteLat: site?.lat ?? null, siteLng: site?.lng ?? null }), ...(startStage !== undefined && { startSet: true }) })
       if (floors !== h.floors) {

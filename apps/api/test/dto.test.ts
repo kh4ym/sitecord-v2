@@ -10,7 +10,7 @@ import { ChangePasswordDto, CodeDto, ForgotDto, LoginDto, RegisterDto, ResetDto 
 import { DtoPipe } from '../src/common/validation.ts'
 import { CreateHouseDto, UpdateHouseDto } from '../src/houses/house.dto.ts'
 import { CreateCostDto, DecideCostDto, EditCostDto } from '../src/money/money.dto.ts'
-import { InspectorProfileDto, InviteDto } from '../src/people/people.dto.ts'
+import { DoingDto, InspectorProfileDto, InviteDto } from '../src/people/people.dto.ts'
 import { CreateRequestDto } from '../src/requests/requests.dto.ts'
 import { CheckTaskDto, CreateTaskDto, CreateUpdateDto, EditUpdateDto } from '../src/work/work.dto.ts'
 
@@ -25,23 +25,25 @@ const PAIRS: [string, z.ZodType, new () => object, Record<string, unknown>][] = 
   ['new password', shared.resetSchema, ResetDto, { token: 'abc', password: 'long enough' }],
   ['new house', shared.createHouseSchema, CreateHouseDto, { id, name: 'Home', area: 'DHA', city: 'لاہور', widthFt: 35, depthFt: 65, floors: 2, forClient: true }],
   ['house', shared.updateHouseSchema, UpdateHouseDto, { name: 'Home', area: 'DHA', city: 'lahore', widthFt: 35, depthFt: 65, floors: 2, budgetPaisa: 1e9, site: { lat: 31, lng: 74 }, startStage: 1, setupHidden: true, skipInspector: false, selfRun: true }],
-  ['update', shared.updateSchema, CreateUpdateDto, { id, body: 'Hello', workers: 4, photoIds: [id], taskIds: [id], writtenAt: '2026-12-01T10:00:00.000Z' }],
+  ['update', shared.updateSchema, CreateUpdateDto, { id, body: 'Hello', workers: 4, photoIds: [id], taskIds: [id], writtenAt: '2026-12-01T10:00:00.000Z', trade: 'PAINT' }],
   ['update with a photo', shared.updateSchema, CreateUpdateDto, { id, photoIds: [id] }],
   ['update with nothing', shared.updateSchema, CreateUpdateDto, { id }],
   ['edited update', shared.updateEditSchema, EditUpdateDto, { body: 'Hello', workers: null }],
-  ['step', shared.taskSchema, CreateTaskDto, { id, stage: 'roof', title: 'Solar' }],
+  ['step', shared.taskSchema, CreateTaskDto, { id, stage: 'roof', title: 'Solar', trade: 'ELECTRICAL' }],
   ['passed check', shared.checkSchema, CheckTaskDto, { passed: true, note: '' }],
   ['failed check', shared.checkSchema, CheckTaskDto, { passed: false, note: 'Crack' }],
   ['cost', shared.costSchema, CreateCostDto, { id, what: 'Sand', category: 'LABOUR', amountPaisa: 5000, spentOn: day, photoIds: [], requestId: id }],
   ['edited cost', shared.costEditSchema, EditCostDto, { what: 'Sand', category: 'OTHER', amountPaisa: 5000, spentOn: day }],
   ['decision', shared.decideSchema, DecideCostDto, { approve: false, amountPaisa: 5000, note: 'Why?' }],
   ['request', shared.requestSchema, CreateRequestDto, { id, kind: 'APPROVAL', title: 'Extra', body: 'x', amountPaisa: 5000, photoIds: [id] }],
-  ['invite', shared.inviteSchema, InviteDto, { role: 'OWNER' }],
+  ['invite', shared.inviteSchema, InviteDto, { role: 'CONTRACTOR', trade: 'OVERALL', scopes: ['PAINT', 'GREY'] }],
+  ['work of a contractor', shared.doingSchema, DoingDto, { trade: 'PAINT', scopes: null }],
   ['inspector', shared.inspectorSchema, InspectorProfileDto, { city: 'Lahore', years: 3, feePaisa: 5000, licence: 'PEC 1', about: 'Hi', listed: true }],
 ]
 const long = [1, 2, 3, 7, 8, 20, 21, 40, 41, 60, 61, 80, 81, 120, 121, 200, 201, 500, 501, 600, 601, 1000, 1001, 2000, 2001].map((n) => 'x'.repeat(n))
 const ODD: unknown[] = [
   null, true, false, '', ' ', '  padded  ', ' x ', ...long, 0, -1, 1, 1.5, 5, 6, 8, 9, 19, 20, 29, 30, 70, 71, 80, 81, 99, 100, 150, 151, 500, 501, -0, 90, 91, 180, 181, 1e7 - 1, 1e7, 1e12, 1e12 + 1, 1e300, '35', '5000', '123456', '۱۲۳۴۵۶', ' 123456 ', '12345',
+  'PAINT', 'OVERALL', ['PAINT'], ['OVERALL'], ['PAINT', 'nothing'], ['GREY', 'GREY'], Array(12).fill('GREY'),
   [], {}, [id], [id, 'x'], [null], [[id]], Array(6).fill(id), Array(7).fill(id), Array(60).fill(id), Array(61).fill(id), id, id.toUpperCase(), `${id} `, '00000000-0000-0000-0000-000000000000', '6f9619ff-8b86-c011-b42d-00c04fc964ff',
   'A@B.test', ' a@b.test ', 'a@b', 'a.@b.test', 'a+b@c.co', 'a@b.test.', '"q"@b.test', 'é@b.test', 'karachi', 'کراچی', 'LABOUR', 'labour', 'QUESTION', 'INSPECTOR', 'NOBODY', 'toString',
   day, '2026-02-29', '2028-02-29', '2026-13-01', '01/12/2026', '2026-12-01T10:00:00Z', '2026-12-01T10:00:00+05:00', '2026-12-01T10:00', '2026-12-01 10:00:00Z',

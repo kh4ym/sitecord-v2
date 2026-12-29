@@ -1,4 +1,4 @@
-import type { Role } from '@sitecord/shared'
+import type { Role, Trade, Skill } from '@sitecord/shared'
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm'
 import { Ref } from '../db/columns.ts'
 import { House } from '../houses/house.entity.ts'
@@ -19,6 +19,14 @@ export class Invite {
 
   @Column('text')
   role!: Role
+
+  /** What kind of contractor. Null for everyone else. */
+  @Column('text', { nullable: true })
+  trade!: Trade | null
+
+  /** The work an overall contractor was given, or null for all of it. */
+  @Column('text', { array: true, nullable: true })
+  scopes!: Skill[] | null
 
   @Ref('created_by')
   createdById!: string

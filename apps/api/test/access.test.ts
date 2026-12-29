@@ -58,6 +58,7 @@ const HOUSE_ROUTES: [string, Person[], (() => unknown)?][] = [
   ['POST /houses/:houseId/invites', ['owner'], () => ({ role: 'CONTRACTOR' })],
   ['POST /houses/:houseId/inspectors/:userId', ['owner'], () => ({})],
   ['DELETE /houses/:houseId/members/:userId', ['owner']],
+  ['PATCH /houses/:houseId/members/:userId', ['owner'], () => ({ trade: 'PAINT' })],
   ['PATCH /houses/:houseId', ['owner'], () => ({ area: 'DHA' })],
   ['POST /houses/:houseId/archive', ['owner']],
 ]

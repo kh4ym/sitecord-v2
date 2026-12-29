@@ -1,7 +1,7 @@
 // Fictional people and houses for trying the app. Demo accounts have no usable password.
 import { randomBytes } from 'node:crypto'
 import type { INestApplicationContext } from '@nestjs/common'
-import { say, type Msg, type Role } from '@sitecord/shared'
+import { say, type Msg, type Role, type Trade } from '@sitecord/shared'
 import { DataSource, type EntityManager } from 'typeorm'
 import { hashPassword } from './auth/password.ts'
 import { sqlIn } from './db/data-source.ts'
@@ -10,16 +10,17 @@ import { StepsService } from './houses/steps.service.ts'
 
 export const DEMO_PEOPLE = [
   { key: 'owner', name: 'Ayesha Khan', email: 'ayesha@sitecord.test', blurb: 'Owner, lives in Dubai' },
-  { key: 'contractor', name: 'Imran Ali', email: 'imran@sitecord.test', blurb: 'Contractor' },
+  { key: 'contractor', name: 'Imran Ali', email: 'imran@sitecord.test', blurb: 'Overall contractor' },
+  { key: 'electrician', name: 'Kashif Raza', email: 'kashif@sitecord.test', blurb: 'Electrician' },
   { key: 'rep', name: 'Bilal Khan', email: 'bilal@sitecord.test', blurb: 'Family, lives nearby' },
   { key: 'inspector', name: 'Sana Malik', email: 'sana@sitecord.test', blurb: 'Independent inspector' },
 ]
 
-const HOUSES: { row: [string, string, string, number, number, number, number, number, number]; at: [number, number]; team: [string, Role][] }[] = [
+const HOUSES: { row: [string, string, string, number, number, number, number, number, number]; at: [number, number]; team: [string, Role, Trade?][] }[] = [
   {
     row: ['DHA Phase 6 house', 'DHA Phase 6', 'Lahore', 35, 65, 2, 1_79_00_000 * 100, 31.4745, 74.4581],
     at: [3, 0.34],
-    team: [['owner', 'OWNER'], ['contractor', 'CONTRACTOR'], ['rep', 'LOCAL_REP'], ['inspector', 'INSPECTOR']],
+    team: [['owner', 'OWNER'], ['contractor', 'CONTRACTOR', 'OVERALL'], ['electrician', 'CONTRACTOR', 'ELECTRICAL'], ['rep', 'LOCAL_REP'], ['inspector', 'INSPECTOR']],
   },
   { row: ["Parents' house", 'Gulshan-e-Iqbal', 'Karachi', 30, 60, 1, 55_00_000 * 100, 24.9204, 67.0932], at: [1, 0.6], team: [['owner', 'OWNER']] },
 ]
@@ -45,7 +46,7 @@ async function seedHouses(tx: EntityManager, steps: StepsService, passwordHash: 
         'INSERT INTO houses (name, area, city, width_ft, depth_ft, floors, budget_paisa, site_lat, site_lng, start_set) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true) RETURNING id',
         row,
       )
-      for (const [key, role] of team) await q('INSERT INTO house_members (house_id, user_id, role) VALUES ($1, $2, $3)', [h!.id, ids[key], role])
+      for (const [key, role, trade] of team) await q('INSERT INTO house_members (house_id, user_id, role, trade) VALUES ($1, $2, $3, $4)', [h!.id, ids[key], role, trade ?? null])
       await steps.add(tx, h!.id, row[5])
       await steps.startFrom(tx, h!.id, row[5], ...at)
     }

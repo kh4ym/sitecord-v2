@@ -1,5 +1,5 @@
 import { t, tw } from '../lib/lang.ts'
-import { ROLE_HINTS, ROLE_LABELS } from '@sitecord/shared'
+import { ROLE_HINTS, WORK_LABELS, titleOf } from '@sitecord/shared'
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useInvite, useSend } from '../lib/queries.ts'
@@ -38,8 +38,9 @@ export function Invite({ token, signedIn }: { token: string; signedIn: boolean }
             <Title>{t(data.role === 'OWNER' ? 'Your house, {house}' : 'Join {house}', { house: data.houseName })}</Title>
             <Card className="mt-7 max-w-md">
               <p className="text-lg">
-                {t(data.role === 'OWNER' ? '{name} set this house up for you, in {$city}.' : '{name} invites you as {~role}, in {$city}.', { name: data.invitedBy, role: ROLE_LABELS[data.role], city: data.city })}
+                {t(data.role === 'OWNER' ? '{name} set this house up for you, in {$city}.' : '{name} invites you as {~role}, in {$city}.', { name: data.invitedBy, role: titleOf(data), city: data.city })}
               </p>
+              {data.scopes && <p className="mt-2 font-bold">{t('Does: {$work}', { work: data.scopes.map((w) => WORK_LABELS[w]) })}</p>}
               <p className="mt-2 text-ink-2">{tw(ROLE_HINTS[data.role])}</p>
               <div className="mt-5 flex flex-col gap-2">
                 {signedIn ? (

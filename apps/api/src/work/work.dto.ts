@@ -1,4 +1,5 @@
-import { Check, Exactly, Id, Ids, Instant, OrNull, Whole, Words, YesNo } from '../common/rules.ts'
+import { WORKS, type Skill } from '@sitecord/shared'
+import { Check, Exactly, Id, Ids, Instant, OneOf, OrNull, Whole, Words, YesNo } from '../common/rules.ts'
 
 export class CreateUpdateDto {
   @Id()
@@ -23,6 +24,11 @@ export class CreateUpdateDto {
   @OrNull()
   @Instant()
   writtenAt: string | null = null
+
+  /** The work it is about. */
+  @OrNull()
+  @OneOf(WORKS)
+  trade: Skill | null = null
 }
 
 /** Correcting an update: its words, not its photos or steps. */
@@ -44,6 +50,9 @@ export class CreateTaskDto {
 
   @Words({ min: 2, max: 80, short: 'Name the step' })
   title!: string
+
+  @OneOf(WORKS)
+  trade: Skill = 'GREY'
 }
 
 export class TickTaskDto {

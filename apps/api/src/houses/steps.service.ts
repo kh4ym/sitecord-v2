@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectDataSource } from '@nestjs/typeorm'
-import { progressFrom, stageKeys, tasksFor } from '@sitecord/shared'
+import { extraTasks, progressFrom, stageKeys, tasksFor, type Skill } from '@sitecord/shared'
 import { DataSource, In, IsNull, Like, Not, type EntityManager } from 'typeorm'
 import { Task } from '../work/task.entity.ts'
 import { House } from './house.entity.ts'
@@ -13,6 +13,13 @@ export class StepsService {
   /** Adds the standard steps for the given stages, or all of them. */
   async add(tx: EntityManager, houseId: string, floors: number, only?: string[]): Promise<void> {
     await tx.insert(Task, tasksFor(floors).filter((t) => !only || only.includes(t.stage)).map((t) => ({ ...t, houseId })))
+  }
+
+  /** Someone was hired for work this house has no steps for: adds the usual ones. A finished house stays finished. */
+  async addFor(tx: EntityManager, house: { id: string; floors: number; percent: number }, trade: Skill): Promise<void> {
+    if (house.percent === 100 || (await tx.existsBy(Task, { houseId: house.id, trade, removedAt: IsNull() }))) return
+    await tx.insert(Task, extraTasks(trade).map((t) => ({ ...t, houseId: house.id })))
+    await this.syncProgress(tx, house.id, house.floors)
   }
 
   /** Keeps the house's progress in step with its tasks. */

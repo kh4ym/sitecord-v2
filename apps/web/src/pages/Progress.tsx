@@ -1,4 +1,4 @@
-import { stageKeys, stagesFor, type House, type Task } from '@sitecord/shared'
+import { WORK_LABELS, stageKeys, stagesFor, type House, type Task } from '@sitecord/shared'
 import { Check, ChevronDown, Circle, CircleCheck, CircleDot, Clock, MessageCircle, Minus, ShieldCheck, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -6,11 +6,13 @@ import { timeAgo } from '../lib/format.ts'
 import { hasContractor } from '../lib/house.ts'
 import { t, tw } from '../lib/lang.ts'
 import { useUpdateHouse, useWork } from '../lib/queries.ts'
+import { gapsIn } from '../lib/trades.ts'
 import { Column } from '../Shell.tsx'
 import { showScene } from '../stage/store.ts'
 import { Button, LoadError, Progress as Bar, Skeleton, cn, pill } from '../ui/basics.tsx'
 import { Card, SendProblem, Title } from '../ui/page.tsx'
 import { showHouse } from './Houses.tsx'
+import { TradeMenu } from './TradeMenu.tsx'
 import { NoInspector, UpdateList, awaitsCheck, hasInspector } from './site.tsx'
 
 /** How the build is going, for an owner whose contractor does the work. Nothing here changes the progress. */
@@ -24,6 +26,7 @@ export function Progress({ house: h }: { house: House }) {
     <Column tight>
       <Title>{t('Progress')}</Title>
       {!hired && !finished && <WhoBuilds house={h} />}
+      {hired && !finished && <Gaps house={h} />}
       <Card>
         <div className="flex items-end justify-between gap-4">
           <span className="figure text-5xl sm:text-6xl">
@@ -59,6 +62,7 @@ export function Progress({ house: h }: { house: House }) {
               )}
             </Card>
           )}
+          <TradeMenu house={h} tasks={data.tasks} />
           <Stages house={h} tasks={data.tasks} />
           {h.members.length > 1 && (
             <Link to={`/h/${h.id}/requests?new=1`} className={pill('plain', 'rise mt-4 w-full')}>
@@ -89,6 +93,29 @@ function WhoBuilds({ house: h }: { house: House }) {
   )
 }
 
+/** Some work has a contractor and some doesn't: the owner finds someone, or says they'll look after it. */
+function Gaps({ house: h }: { house: House }) {
+  const update = useUpdateHouse(h.id)
+  const { data } = useWork(h.id)
+  // Only work this house actually has steps for.
+  const gaps = gapsIn(h).filter((w) => data?.tasks.some((x) => x.trade === w && !x.done))
+  if (!gaps.length) return null
+  return (
+    <Card>
+      <p className="font-bold">{t('Nobody is doing this yet: {$work}', { work: gaps.map((w) => WORK_LABELS[w]) })}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to={`/h/${h.id}/people?invite=CONTRACTOR`} className={pill('primary', 'min-h-11 flex-1 px-4!')}>
+          {t('Invite a contractor')}
+        </Link>
+        <Button variant="plain" className="min-h-11 flex-1 px-4!" busy={update.isPending} onClick={() => update.mutate({ selfRun: true })}>
+          {t("I'll look after these myself")}
+        </Button>
+      </div>
+      <SendProblem error={update.error} />
+    </Card>
+  )
+}
+
 /** What happened to a step, as a mark and a sentence. */
 function storyOf(x: Task, h: House): [LucideIcon, string, string] {
   if (x.passed) return [ShieldCheck, 'text-accent-text', x.checkedAt ? t('Passed by {name}, {when}', { name: x.checkedBy ?? '', when: timeAgo(x.checkedAt) }) : t('Passed by {name}', { name: x.checkedBy ?? '' })]
@@ -98,14 +125,15 @@ function storyOf(x: Task, h: House): [LucideIcon, string, string] {
   return [Check, 'text-accent-text', x.doneBy ? t('Finished by {name}, {when}', { name: x.doneBy, when: timeAgo(x.doneAt!) }) : t('Done before SiteCord')]
 }
 
-function Stages({ house, tasks }: { house: House; tasks: Task[] }) {
+export function Stages({ house, tasks }: { house: House; tasks: Task[] }) {
   const keys = stageKeys(house.floors)
-  const [open, setOpen] = useState(house.percent === 100 ? '' : keys[house.stageIndex])
+  const [open, setOpen] = useState(keys.find((k) => tasks.some((x) => x.stage === k && !x.done)) ?? '')
   return (
     <Card title={t('Stages')} list>
       <ol>
         {keys.map((key, i) => {
           const mine = tasks.filter((x) => x.stage === key)
+          if (!mine.length) return null
           const done = mine.filter((x) => x.done).length
           const complete = done === mine.length
           const Mark = complete ? CircleCheck : done > 0 || i === house.stageIndex ? CircleDot : Circle

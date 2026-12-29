@@ -1,5 +1,5 @@
 import { list, scriptOf, t, tw } from '../lib/lang.ts'
-import { ROLE_LABELS, stagesFor, type HouseSummary } from '@sitecord/shared'
+import { stagesFor, titleOf, type HouseSummary } from '@sitecord/shared'
 import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
@@ -50,7 +50,7 @@ export function Houses() {
                     <Link to={`/h/${h.id}`} onPointerEnter={() => setSeen(i)} onFocus={() => setSeen(i)} className={cn('glass group block p-6 transition duration-700 ease-out', i !== seen && 'lg:opacity-80')}>
                       <span className="flex items-end justify-between gap-4">
                         <span className="min-w-0">
-                          <span className="text-sm font-bold text-ink-2">{h.forClient ? t('Setting it up') : tw(ROLE_LABELS[h.role])}</span>
+                          <span className="text-sm font-bold text-ink-2">{h.forClient ? t('Setting it up') : tw(titleOf(h))}</span>
                           <span className="display block truncate py-1 text-3xl" dir="auto" lang={scriptOf(h.name)}>{h.name}</span>
                           <span className="block truncate text-ink-2">
                             {list([tw(stagesFor(h.floors)[h.stageIndex]!), tw(h.city)])}

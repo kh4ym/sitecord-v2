@@ -1,9 +1,10 @@
 import { t, tw } from '../lib/lang.ts'
-import { CITIES, can, plotProblem, stageKeys, stagesFor, type House, type UpdateHouseInput } from '@sitecord/shared'
+import { CITIES, WORK_LABELS, can, plotProblem, stageKeys, stagesFor, type House, type UpdateHouseInput } from '@sitecord/shared'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { Trash2 } from 'lucide-react'
 import { follows, hasContractor } from '../lib/house.ts'
+import { gapsIn } from '../lib/trades.ts'
 import { useArchiveHouse, useUpdateHouse, useWork } from '../lib/queries.ts'
 import { showScene } from '../stage/store.ts'
 import { Column, useCurrentHouse } from '../Shell.tsx'
@@ -18,6 +19,7 @@ export function Details() {
   const h = useCurrentHouse()
   useEffect(() => showScene('house', showHouse(h)), [h])
   const hired = hasContractor(h)
+  const gaps = gapsIn(h)
   if (!can(h.role, 'manageHouse')) return <Navigate to={`/h/${h.id}`} replace />
   return (
     <Column>
@@ -25,13 +27,13 @@ export function Details() {
       <div className="mt-7 flex flex-col gap-4">
         <Section house={h} title={t('Name and place')}>{(p) => <PlaceForm {...p} />}</Section>
         <Section house={h} title={t('Plot and floors')}>{(p) => <ShapeForm {...p} />}</Section>
-        {!hired && !h.forClient && h.percent < 100 && (
+        {(!hired || gaps.length > 0) && !h.forClient && h.percent < 100 && (
           <Section house={h} title={t('Who runs the work')}>
             {({ save, busy }) => (
               <>
-                <p className="mb-4 text-ink-2">{h.selfRun ? t('You are running it yourself, so you post the updates and tick the steps.') : t('Your contractor will report it once they join.')}</p>
+                <p className="mb-4 text-ink-2">{hired ? t(h.selfRun ? 'You look after: {$work}' : 'Nobody is doing this yet: {$work}', { work: gaps.map((w) => WORK_LABELS[w]) }) : h.selfRun ? t('You are running it yourself, so you post the updates and tick the steps.') : t('Your contractor will report it once they join.')}</p>
                 <Button variant="plain" className="w-full" busy={busy} onClick={() => save({ selfRun: !h.selfRun })}>
-                  {h.selfRun ? t('Leave it to a contractor') : t("I'm running the work myself")}
+                  {h.selfRun ? t('Leave it to a contractor') : hired ? t("I'll look after these myself") : t("I'm running the work myself")}
                 </Button>
               </>
             )}

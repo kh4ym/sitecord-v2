@@ -1,3 +1,4 @@
+import type { Skill } from '@sitecord/shared'
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, type Relation } from 'typeorm'
 import { CreatedAt, Moment, Ref } from '../db/columns.ts'
 import { House } from '../houses/house.entity.ts'
@@ -23,6 +24,10 @@ export class SiteUpdate {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'author_id' })
   author!: Relation<User>
+
+  /** The work it is about, or null for general news. */
+  @Column('text', { nullable: true })
+  trade!: Skill | null
 
   @Column('text')
   body!: string

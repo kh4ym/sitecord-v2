@@ -1,3 +1,4 @@
+import type { Skill } from '@sitecord/shared'
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm'
 import { Moment, Ref } from '../db/columns.ts'
 import { House } from '../houses/house.entity.ts'
@@ -18,6 +19,9 @@ export class Task {
 
   @Column('text')
   stage!: string
+
+  @Column('text', { default: 'GREY' })
+  trade!: Skill
 
   @Column('text')
   title!: string

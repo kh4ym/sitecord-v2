@@ -3,7 +3,8 @@ import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query'
 import type { User } from '@sitecord/shared'
 import { get, put, remove } from './store.ts'
 
-const NAME = 'pages'
+// Renamed whenever saved pages stop fitting the app that reads them.
+const NAME = 'pages-2'
 const KEEP_DAYS = 14
 const KINDS = ['me', 'house', 'houses', 'joins', 'notifications']
 interface Kept {
@@ -19,6 +20,8 @@ export async function restore(client: QueryClient) {
     // Shown at once, then checked with the server.
     client.invalidateQueries()
   }
+  // What an older version of the app saved is of no use, and shouldn't stay on the device.
+  remove('kept', 'pages').catch(() => {})
   let timer: ReturnType<typeof setTimeout> | undefined
   let owner = client.getQueryData<User | null>(['me'])?.id
   client.getQueryCache().subscribe((e) => {

@@ -1,5 +1,5 @@
 import { money, t, tw } from '../lib/lang.ts'
-import { INVITED_ROLES, ROLE_HINTS, ROLE_LABELS, STAY_AS, can, type House, type Inspector, type Join, type Member, type Role, type StayAs } from '@sitecord/shared'
+import { INVITED_ROLES, ROLE_HINTS, ROLE_LABELS, STAY_AS, WORK_LABELS, can, titleOf, type House, type Inspector, type Join, type Member, type Role, type StayAs } from '@sitecord/shared'
 import { Copy, MessageCircle, Search, UserPlus } from 'lucide-react'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -11,6 +11,7 @@ import { Choice } from '../ui/controls.tsx'
 import { Card, SendProblem, TextArea, Title, usePanel } from '../ui/page.tsx'
 import { Panel } from '../ui/Panel.tsx'
 import { JoinAnswer } from './joins.tsx'
+import { WorkPicker, type Chosen } from './WorkPicker.tsx'
 
 export function People() {
   const h = useCurrentHouse()
@@ -41,7 +42,8 @@ export function People() {
         ) : (
         <Card key={j.id}>
           <p className="font-extrabold">{t(j.awaiting === 'OWNER' ? '{name} wants to join' : 'You asked {name}', { name: j.person })}</p>
-          <p className="text-ink-2">{j.awaiting === 'OWNER' ? t('As {~role}. Say yes only if you know them.', { role: ROLE_LABELS[j.role] }) : t('Waiting for them to answer.')}</p>
+          <p className="text-ink-2">{j.awaiting === 'OWNER' ? t('As {~role}. Say yes only if you know them.', { role: titleOf(j) }) : t('Waiting for them to answer.')}</p>
+          {j.scopes && <p className="mt-1 font-bold">{t('Does: {$work}', { work: j.scopes.map((w) => WORK_LABELS[w]) })}</p>}
           {j.awaiting === 'OWNER' ? <JoinAnswer join={j} yes={t('Yes, add them')} no={t('No')} /> : <JoinAnswer join={j} no={t('Cancel')} />}
         </Card>
         ),
@@ -79,6 +81,8 @@ function HandOver({ house, join: j }: { house: House; join: Join }) {
 function Person({ house, member: m, onPoint }: { house: House; member: Member; onPoint: () => void }) {
   const { data: me } = useMe()
   const send = useSend()
+  const change = useSend()
+  const [changing, setChanging] = useState(false)
   const [sure, setSure] = useState(false)
   const self = me?.id === m.id
   const removable = m.role !== 'OWNER' && (self || can(house.role, 'managePeople'))
@@ -93,8 +97,9 @@ function Person({ house, member: m, onPoint }: { house: House; member: Member; o
           </span>
           <span className="flex items-center gap-2 text-ink-2">
             <span aria-hidden className="size-2.5 shrink-0 rounded-full ring-1 ring-field" style={{ background: HAT[m.role] }} />
-            {tw(ROLE_LABELS[m.role])}
+            {tw(titleOf(m))}
           </span>
+          {m.scopes && <span className="block text-sm text-ink-2">{t('Does: {$work}', { work: m.scopes.map((w) => WORK_LABELS[w]) })}</span>}
         </span>
         {removable && !sure && (
           <button type="button" aria-label={self ? t('Leave this house') : t('Remove {name}', { name: m.name })} onClick={() => setSure(true)} className="min-h-11 shrink-0 rounded-full px-3 text-sm font-bold text-ink-2 hover:bg-surface">
@@ -102,6 +107,15 @@ function Person({ house, member: m, onPoint }: { house: House; member: Member; o
           </button>
         )}
       </div>
+      {m.trade && !sure && can(house.role, 'managePeople') && (
+        <button type="button" onClick={() => setChanging(true)} className="ms-11 min-h-11 rounded-full px-3 text-sm font-bold text-accent-text hover:bg-surface">
+          {t('Change work')}
+        </button>
+      )}
+      <Panel open={changing} onClose={() => setChanging(false)} title={t('What does {name} do?', { name: m.name })}>
+        <WorkPicker start={{ trade: m.trade ?? 'OVERALL', scopes: m.scopes }} busy={change.isPending} done={t('Save')} onPick={(body) => change.mutate({ path: `/houses/${house.id}/members/${m.id}`, method: 'PATCH', body }, { onSuccess: () => setChanging(false) })} />
+        <SendProblem error={change.error} />
+      </Panel>
       {sure && (
         <div className="rise mt-3">
           <p className="mb-2 text-ink-2">{self ? t('You lose access to this house.') : t('They lose access straight away. What they added stays.')}</p>
@@ -123,9 +137,16 @@ function Person({ house, member: m, onPoint }: { house: House; member: Member; o
 function InvitePanel({ house, start, findInspector }: { house: House; start: string | null; findInspector: () => void }) {
   const send = useSend<{ token: string }>()
   const [role, setRole] = useState<Role | null>(null)
+  const [work, setWork] = useState<Chosen | null>(null)
   const choose = (r: Role) => {
     setRole(r)
-    send.mutate({ path: `/houses/${house.id}/invites`, body: { role: r } })
+    // A contractor's link also says what they will do.
+    if (r !== 'CONTRACTOR') send.mutate({ path: `/houses/${house.id}/invites`, body: { role: r } })
+  }
+  const startAgain = () => {
+    setRole(null)
+    setWork(null)
+    send.reset()
   }
   // A button that already says who to invite goes straight to the link.
   const began = useRef(false)
@@ -134,7 +155,21 @@ function InvitePanel({ house, start, findInspector }: { house: House; start: str
     if (asked && !began.current) choose(asked)
     began.current = true
   }, [])
-  if (role && send.data) return <ShareLink house={house} role={role} link={`${location.origin}/i/${send.data.token}`} back={() => setRole(null)} />
+  if (role && send.data) return <ShareLink house={house} role={role} title={titleOf({ role, trade: work?.trade ?? null })} link={`${location.origin}/i/${send.data.token}`} back={startAgain} />
+  if (role === 'CONTRACTOR')
+    return (
+      <>
+        <WorkPicker
+          busy={send.isPending}
+          done={t('Get the link')}
+          onPick={(chosen) => {
+            setWork(chosen)
+            send.mutate({ path: `/houses/${house.id}/invites`, body: { role, ...chosen } })
+          }}
+        />
+        <SendProblem error={send.error} />
+      </>
+    )
   return (
     <div className="flex flex-col gap-3">
       <p className="px-1 font-bold">{t('Who are they?')}</p>
@@ -161,9 +196,9 @@ function InvitePanel({ house, start, findInspector }: { house: House; start: str
   )
 }
 
-function ShareLink({ house, role, link, back }: { house: House; role: Role; link: string; back: () => void }) {
+function ShareLink({ house, role, title, link, back }: { house: House; role: Role; title: string; link: string; back: () => void }) {
   const [copied, setCopied] = useState(false)
-  const text = `${t('Join {house} on SiteCord as {~role}:', { house: house.name, role: ROLE_LABELS[role] })} ${link}`
+  const text = `${t('Join {house} on SiteCord as {~role}:', { house: house.name, role: title })} ${link}`
   const copy = () =>
     navigator.clipboard.writeText(link).then(
       () => setCopied(true),
@@ -171,7 +206,7 @@ function ShareLink({ house, role, link, back }: { house: House; role: Role; link
     )
   return (
     <div className="flex flex-col gap-4">
-      <p className="px-1">{role === 'OWNER' ? t('Send this link to the owner. When they ask to join, say yes and the house becomes theirs.') : t('Send this link to your {~role}. They ask to join, and you say yes.', { role: ROLE_LABELS[role] })}</p>
+      <p className="px-1">{role === 'OWNER' ? t('Send this link to the owner. When they ask to join, say yes and the house becomes theirs.') : t('Send this link to your {~role}. They ask to join, and you say yes.', { role: title })}</p>
       <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className={pill('primary')}>
         <MessageCircle size={19} aria-hidden /> {t('Send on WhatsApp')}
       </a>

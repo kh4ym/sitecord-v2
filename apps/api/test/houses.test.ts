@@ -19,7 +19,7 @@ test('people see only the houses they belong to', async () => {
   const hidden = all.find((h: { id: string }) => h.id !== theirs[0].id)
   assert.equal((await inspector.send('GET', `/houses/${hidden.id}`)).status, 404)
   assert.equal((await inspector.send('GET', '/houses/not-an-id')).status, 404)
-  assert.equal((await inspector.send('GET', `/houses/${theirs[0].id}`)).body.members.length, 4)
+  assert.equal((await inspector.send('GET', `/houses/${theirs[0].id}`)).body.members.length, 5)
   assert.equal((await browser().send('GET', '/houses')).status, 401)
 })
 

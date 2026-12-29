@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { latinDigits } from './i18n.ts'
 import { INVITED_ROLES } from './roles.ts'
+import { TRADES, WORKS, type Skill } from './trades.ts'
 import { MAX_FLOORS, PLOT_LIMITS, englishCity, plotProblem } from './house.ts'
 
 // Zod normally compiles checks with eval, which the site's security policy forbids.
@@ -74,13 +75,15 @@ export const updateSchema = z
     taskIds: z.array(z.uuid()).max(60).default([]),
     /** When it was written on the phone. */
     writtenAt: z.iso.datetime().nullable().default(null),
+    /** The work it is about. */
+    trade: z.enum(WORKS as [Skill, ...Skill[]]).nullable().default(null),
   })
   .refine((u) => u.body || u.photoIds.length || u.taskIds.length, { path: ['body'], message: 'Add a photo, a note or a finished step' })
 export type UpdateInput = z.input<typeof updateSchema>
 /** Correcting an update: its words, not its photos or steps. */
 export const updateEditSchema = z.object({ body: z.string().trim().max(2000), workers: z.int().min(0).max(500).nullable() })
 
-export const taskSchema = z.object({ id: z.uuid(), stage: z.string().max(20), title: z.string().trim().min(2, 'Name the step').max(80) })
+export const taskSchema = z.object({ id: z.uuid(), stage: z.string().max(20), title: z.string().trim().min(2, 'Name the step').max(80), trade: z.enum(WORKS as [Skill, ...Skill[]]).default('GREY') })
 export const checkSchema = z
   .object({ passed: z.boolean(), note: z.string().trim().max(1000).default('') })
   .refine((c) => c.passed || c.note, { path: ['note'], message: 'Say what needs fixing' })
@@ -115,7 +118,10 @@ export const requestSchema = z.object({
 })
 export type RequestInput = z.input<typeof requestSchema>
 
-export const inviteSchema = z.object({ role: z.enum(['OWNER', ...INVITED_ROLES]) })
+const scopes = z.array(z.enum(WORKS as [Skill, ...Skill[]])).min(1, 'Choose at least one kind of work').max(WORKS.length).nullable().default(null)
+export const inviteSchema = z.object({ role: z.enum(['OWNER', ...INVITED_ROLES]), /** For a contractor. */ trade: z.enum(TRADES).nullable().default(null), scopes })
+/** What a contractor already on the house does. */
+export const doingSchema = z.object({ trade: z.enum(TRADES), scopes })
 export const inspectorSchema = z.object({
   city: z.string().trim().min(2, 'Enter your city').max(60).transform(englishCity),
   years: z.int().min(0).max(70),

@@ -1,4 +1,4 @@
-import type { Role } from '@sitecord/shared'
+import type { Role, Trade, Skill } from '@sitecord/shared'
 import { Column, Entity, IsNull, JoinColumn, ManyToOne, PrimaryColumn, type EntityManager, type Relation } from 'typeorm'
 import { CreatedAt, Moment } from '../db/columns.ts'
 import { User } from '../users/user.entity.ts'
@@ -23,6 +23,14 @@ export class HouseMember {
 
   @Column('text')
   role!: Role
+
+  /** What kind of contractor. Null for everyone else. */
+  @Column('text', { nullable: true })
+  trade!: Trade | null
+
+  /** The work an overall contractor was given, or null for all of it. */
+  @Column('text', { array: true, nullable: true })
+  scopes!: Skill[] | null
 
   @CreatedAt('joined_at')
   joinedAt!: Date

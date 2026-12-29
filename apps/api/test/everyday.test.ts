@@ -24,7 +24,7 @@ const statuses = async (send: (b: typeof owner) => Promise<{ status: number }>) 
 
 test('an update finishes steps, moves progress, and tells the inspector', async () => {
   const before = (await owner.send('GET', at)).body.percent
-  const t = await step('Pipes and wiring in the walls')
+  const t = await step('Water pipes in the walls')
   const photo = (await contractor.photo(house.id)).body.id
   const update = { id: randomUUID(), body: 'Pipes are in', photoIds: [photo], taskIds: [t.id] }
   assert.equal((await contractor.send('POST', `${at}/updates`, update)).status, 201)
@@ -40,7 +40,7 @@ test('an update finishes steps, moves progress, and tells the inspector', async 
 })
 
 test('only the inspector can pass a step, and a passed step stays done', async () => {
-  const t = await step('Pipes and wiring in the walls')
+  const t = await step('Water pipes in the walls')
   const check = (b: typeof owner, body: unknown) => b.send('POST', `${at}/tasks/${t.id}/check`, body)
   for (const b of [owner, contractor, rep]) assert.equal((await check(b, { passed: true })).status, 403)
   assert.equal((await check(inspector, { passed: false })).status, 400, 'a fix needs a reason')

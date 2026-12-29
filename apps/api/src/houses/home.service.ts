@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { InjectEntityManager } from '@nestjs/typeorm'
-import { can, mayIn, type HomeFeed, type HouseSummary, type Key, type Msg, type Text } from '@sitecord/shared'
-import { EntityManager, IsNull, Not } from 'typeorm'
+import { can, type HomeFeed, type HouseSummary, type Key, type Msg, type Text } from '@sitecord/shared'
+import { EntityManager, In, IsNull, Not } from 'typeorm'
 import { HouseEvent } from '../history/house-event.entity.ts'
 import { Cost } from '../money/cost.entity.ts'
 import { JoinRequest } from '../people/join-request.entity.ts'
@@ -39,8 +39,8 @@ export class HomeService {
     }
     if (can(h.role, 'check'))
       for (const s of await this.db.find(Task, { where: toCheck, order: { doneAt: 'ASC' } })) add(s.id, step(s.title), { t: 'Ready for you to check' }, 'build')
-    if (mayIn(h, 'doWork'))
-      for (const s of await this.db.findBy(Task, { houseId: h.id, removedAt: IsNull(), passed: false, doneAt: IsNull() })) add(s.id, step(s.title), { t: 'Needs fixing: {note}', p: { note: s.checkNote! } }, 'build')
+    if (h.trades.length)
+      for (const s of await this.db.findBy(Task, { houseId: h.id, trade: In([...h.trades]), removedAt: IsNull(), passed: false, doneAt: IsNull() })) add(s.id, step(s.title), { t: 'Needs fixing: {note}', p: { note: s.checkNote! } }, 'build')
     for (const r of await this.requestsFor(userId, h)) add(r.id, r.title, r.mine ? { t: '{name} replied', p: { name: r.answered! } } : { t: ASKS[r.kind]!, p: { name: r.name } }, `requests?open=${r.id}`)
 
     const recent = await this.db.find(HouseEvent, { where: { houseId: h.id, ...(!can(h.role, 'viewBudget') && { aboutMoney: false }) }, order: { id: 'DESC' }, take: 100 })
