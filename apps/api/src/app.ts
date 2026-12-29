@@ -1,16 +1,11 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { NestFactory } from '@nestjs/core'
-import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-express'
-import express, { type ErrorRequestHandler } from 'express'
+import type { NestExpressApplication } from '@nestjs/platform-express'
+import express, { type RequestHandler } from 'express'
 import { AppModule } from './app.module.ts'
-import { loadUser } from './auth/sessions.ts'
 import { config } from './config.ts'
-import { db } from './db/index.ts'
-import { answerFor } from './common/api-error.filter.ts'
-import { checkOrigin } from './lib/http.ts'
-import { pushRoutes } from './routes/push.ts'
-import { housePeopleRoutes, peopleRoutes } from './routes/people.ts'
+import { forbidden } from './lib/errors.ts'
 
 const CSP = [
   "default-src 'self'",
@@ -23,53 +18,44 @@ const CSP = [
   "form-action 'self'",
 ].join('; ')
 
-/** The routes still written for Express run first; whatever they don't know goes on to NestJS. */
+const safeHeaders: RequestHandler = (_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()')
+  if (config.production) res.setHeader('Content-Security-Policy', CSP)
+  next()
+}
+
+/** Private by default: nothing from the API is kept by browsers or proxies. Photos opt out, for this browser only. */
+const keepNothing: RequestHandler = (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store')
+  next()
+}
+
+/** Refuses changes sent from another website using the visitor's cookie. */
+const sameSiteOnly: RequestHandler = (req, _res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
+  const { origin } = req.headers
+  if (!origin) return next()
+  const host = URL.canParse(origin) ? new URL(origin).host : null
+  if (origin === config.origin || host === req.headers.host) return next()
+  throw forbidden('This request came from another site')
+}
+
 export async function createApp(): Promise<NestExpressApplication> {
-  const app = express()
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, logger: ['error', 'warn'], abortOnError: false })
   app.disable('x-powered-by')
   app.set('trust proxy', config.production ? 1 : false) // Caddy sits in front
-
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-    res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()')
-    if (config.production) res.setHeader('Content-Security-Policy', CSP)
-    next()
-  })
-
-  const api = express.Router()
-  // Private by default: nothing from the API is kept by browsers or proxies. Photos opt out, for this browser only.
-  api.use((_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store')
-    next()
-  })
-  api.get('/health', async (_req, res) => {
-    await db.q('SELECT 1').then(
-      () => res.json({ ok: true }),
-      () => res.status(503).json({ ok: false }),
-    )
-  })
-  api.use(express.json({ limit: '200kb' }), checkOrigin, loadUser)
-  api.use('/houses/:houseId', housePeopleRoutes)
-  api.use(pushRoutes, peopleRoutes)
-  app.use('/api', api)
+  app.use(safeHeaders)
+  app.use('/api', keepNothing, express.json({ limit: '200kb' }), sameSiteOnly)
 
   if (existsSync(config.webDir)) {
     app.use('/assets', express.static(path.join(config.webDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
     app.use(express.static(config.webDir))
-    app.get(/^\/(?!api(\/|$))/, (_req, res) => res.sendFile('index.html', { root: config.webDir }))
+    // Every other address outside the API is a page of the web app.
+    app.getHttpAdapter().getInstance().get(/^\/(?!api(\/|$))/, (_req: unknown, res: express.Response) => res.sendFile('index.html', { root: config.webDir }))
   }
-
-  const onError: ErrorRequestHandler = (err, req, res, next) => {
-    if (res.headersSent) return next(err)
-    const { status, body } = answerFor(err, `${req.method} ${req.path}`)
-    res.status(status).json(body)
-  }
-  app.use(onError)
-
-  // The JSON above is already read, so NestJS must not read it again.
-  const nest = await NestFactory.create<NestExpressApplication>(AppModule, new ExpressAdapter(app), { bodyParser: false, logger: ['error', 'warn'], abortOnError: false })
-  nest.setGlobalPrefix('api')
-  return nest
+  app.setGlobalPrefix('api')
+  return app
 }

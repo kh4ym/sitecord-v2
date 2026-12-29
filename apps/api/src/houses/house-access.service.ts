@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { can, type HouseSummary, type Member, type Permission } from '@sitecord/shared'
 import { IsNull, Repository, type EntityManager } from 'typeorm'
 import { forbidden, notFound } from '../lib/errors.ts'
-import { HouseMember } from './house-member.entity.ts'
+import { HouseMember, currentMembers } from './house-member.entity.ts'
 
 /** What someone may see of a house, given their role in it. */
 export function summaryFor({ house: h, role }: HouseMember): HouseSummary {
@@ -56,10 +56,7 @@ export class HouseAccess {
     return summaryFor(member)
   }
 
-  /** Everyone on the house now: the owner first, then in the order they joined. */
   async membersOf(houseId: string, tx: EntityManager = this.members.manager): Promise<Member[]> {
-    const found = await tx.find(HouseMember, { where: { houseId, removedAt: IsNull() }, relations: { user: true }, order: { joinedAt: 'ASC' } })
-    const all = found.map((m) => ({ id: m.userId, name: m.user.name, role: m.role, joinedAt: m.joinedAt as unknown as string }))
-    return [...all.filter((m) => m.role === 'OWNER'), ...all.filter((m) => m.role !== 'OWNER')]
+    return (await currentMembers(tx, houseId)).map((m) => ({ id: m.userId, name: m.user.name, role: m.role, joinedAt: m.joinedAt as unknown as string }))
   }
 }

@@ -4,7 +4,7 @@ import type { Request, Response } from 'express'
 import { RateLimit } from '../common/rate-limit.guard.ts'
 import { config } from '../config.ts'
 import { DEMO_PEOPLE } from '../demo.ts'
-import { disconnect } from '../realtime/hub.ts'
+import { LiveService } from '../live/live.service.ts'
 import { ChangePasswordDto, LanguageDto, LoginDto, RegisterDto } from './auth.dto.ts'
 import { AuthService } from './auth.service.ts'
 import { SessionsService } from './sessions.service.ts'
@@ -19,6 +19,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionsService,
+    private readonly live: LiveService,
   ) {}
 
   @Public()
@@ -67,13 +68,13 @@ export class AuthController {
   @Post('password')
   @HttpCode(204)
   async changePassword(@CurrentUser() user: User, @Req() req: Request, @Body() input: ChangePasswordDto) {
-    for (const session of await this.auth.changePassword(user.id, req.sessionHash!, input)) disconnect(session)
+    for (const session of await this.auth.changePassword(user.id, req.sessionHash!, input)) this.live.disconnect(session)
   }
 
   @Post('logout')
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.sessions.end(req, res)
-    disconnect(req.sessionHash!)
+    this.live.disconnect(req.sessionHash!)
   }
 }

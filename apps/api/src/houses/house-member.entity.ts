@@ -1,5 +1,5 @@
 import type { Role } from '@sitecord/shared'
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm'
+import { Column, Entity, IsNull, JoinColumn, ManyToOne, PrimaryColumn, type EntityManager, type Relation } from 'typeorm'
 import { CreatedAt, Moment } from '../db/columns.ts'
 import { User } from '../users/user.entity.ts'
 import { House } from './house.entity.ts'
@@ -29,4 +29,10 @@ export class HouseMember {
 
   @Moment('removed_at')
   removedAt!: Date | null
+}
+
+/** Everyone on a house now: the owner first, then in the order they joined. */
+export async function currentMembers(db: EntityManager, houseId: string): Promise<HouseMember[]> {
+  const all = await db.find(HouseMember, { where: { houseId, removedAt: IsNull() }, relations: { user: true }, order: { joinedAt: 'ASC' } })
+  return [...all.filter((m) => m.role === 'OWNER'), ...all.filter((m) => m.role !== 'OWNER')]
 }

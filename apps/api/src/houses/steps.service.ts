@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common'
+import { InjectDataSource } from '@nestjs/typeorm'
 import { progressFrom, stageKeys, tasksFor } from '@sitecord/shared'
-import { In, IsNull, Like, Not, type EntityManager } from 'typeorm'
+import { DataSource, In, IsNull, Like, Not, type EntityManager } from 'typeorm'
 import { Task } from '../work/task.entity.ts'
 import { House } from './house.entity.ts'
 
-/** The list of steps a house is built in, and how far it has got. Everything here runs inside its caller's transaction. */
+/** The list of steps a house is built in, and how far it has got. Changes run inside their caller's transaction. */
 @Injectable()
 export class StepsService {
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
+
   /** Adds the standard steps for the given stages, or all of them. */
   async add(tx: EntityManager, houseId: string, floors: number, only?: string[]): Promise<void> {
     await tx.insert(Task, tasksFor(floors).filter((t) => !only || only.includes(t.stage)).map((t) => ({ ...t, houseId })))
@@ -45,5 +48,16 @@ export class StepsService {
       await tx.insert(Task, { ...t, houseId })
     }
     return true
+  }
+
+  /** Gives houses made before steps existed their list, keeping how far they had got. */
+  async backfill(): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const houses = await tx.createQueryBuilder(House, 'h').where('NOT EXISTS (SELECT 1 FROM tasks t WHERE t.house_id = h.id)').setLock('pessimistic_write').getMany()
+      for (const h of houses) {
+        await this.add(tx, h.id, h.floors)
+        await this.startFrom(tx, h.id, h.floors, h.stageIndex, h.stageProgress / 100)
+      }
+    })
   }
 }

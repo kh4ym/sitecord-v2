@@ -3,16 +3,17 @@ import { randomUUID } from 'node:crypto'
 import { after, test } from 'node:test'
 import { boot } from './helpers.ts'
 
-const { browser, db, stop } = await boot()
+const { app, browser, db, stop } = await boot()
 after(stop)
-const { isPushService, replaceSender } = await import('../src/services/push.ts')
+const { isPushService } = await import('../src/live/push-services.ts')
+const { PushService } = await import('../src/live/push.service.ts')
 
 const sent: { endpoint: string; payload: { title: string; body: string | null; link: string | null; lang: string } }[] = []
 let failWith: number | null = null
-replaceSender(async (d, payload) => {
+app.get(PushService).send = async (d, payload) => {
   sent.push({ endpoint: d.endpoint, payload: JSON.parse(payload) })
   if (failWith) throw Object.assign(new Error('refused'), { statusCode: failWith })
-})
+}
 const arrive = async (n: number) => {
   for (let i = 0; i < 100 && sent.length < n; i++) await new Promise((ok) => setTimeout(ok, 10))
   return sent.length

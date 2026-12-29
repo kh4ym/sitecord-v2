@@ -4,7 +4,7 @@ import { after, test } from 'node:test'
 import type { Inspector, Join, Member } from '@sitecord/shared'
 import { boot } from './helpers.ts'
 
-const { browser, db, stop } = await boot()
+const { app, browser, db, stop } = await boot()
 after(stop)
 const as = async (key: string) => {
   const b = browser()
@@ -143,7 +143,8 @@ test('a contractor sets a house up and hands it to its owner', async () => {
 })
 
 test('houses from before steps existed get them, keeping their place', async () => {
-  const { backfillTasks } = await import('../src/services/tasks.ts')
+  const { StepsService } = await import('../src/houses/steps.service.ts')
+  const backfillTasks = () => app.get(StepsService).backfill()
   const id = randomUUID()
   await db.q("INSERT INTO houses (id, name, area, city, width_ft, depth_ft, floors, stage_index, stage_progress) VALUES ($1, 'Old', '', 'Lahore', 35, 65, 2, 3, 40)", [id])
   await backfillTasks()

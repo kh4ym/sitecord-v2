@@ -11,11 +11,9 @@ export async function boot() {
   const { db } = await import('../src/db/index.ts')
   const { migrate } = await import('../src/db/migrate.ts')
   const { seedDemo } = await import('../src/demo.ts')
-  const { startHub, stopHub } = await import('../src/realtime/hub.ts')
   await migrate()
-  await seedDemo()
-  await startHub()
   const app = await createApp()
+  await seedDemo(app)
   const server = await app.listen(0)
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
 
@@ -75,9 +73,7 @@ export async function boot() {
   }
 
   const stop = async () => {
-    stopHub()
     server.closeAllConnections()
-    await new Promise((ok) => server.close(ok))
     await app.close()
     await db.close()
   }

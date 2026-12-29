@@ -1,9 +1,12 @@
 // Fictional people and houses for trying the app. Demo accounts have no usable password.
 import { randomBytes } from 'node:crypto'
+import type { INestApplicationContext } from '@nestjs/common'
 import { say, type Msg, type Role } from '@sitecord/shared'
+import { DataSource, type EntityManager } from 'typeorm'
 import { hashPassword } from './auth/password.ts'
-import { db, type Query } from './db/index.ts'
-import { addTasks, startFrom } from './services/tasks.ts'
+import { sqlIn } from './db/data-source.ts'
+import type { Query } from './db/index.ts'
+import { StepsService } from './houses/steps.service.ts'
 
 export const DEMO_PEOPLE = [
   { key: 'owner', name: 'Ayesha Khan', email: 'ayesha@sitecord.test', blurb: 'Owner, lives in Dubai' },
@@ -21,15 +24,16 @@ const HOUSES: { row: [string, string, string, number, number, number, number, nu
   { row: ["Parents' house", 'Gulshan-e-Iqbal', 'Karachi', 30, 60, 1, 55_00_000 * 100, 24.9204, 67.0932], at: [1, 0.6], team: [['owner', 'OWNER']] },
 ]
 
-export async function seedDemo(): Promise<void> {
+export async function seedDemo(app: INestApplicationContext): Promise<void> {
   const passwordHash = await hashPassword(randomBytes(32).toString('hex'))
-  await db.tx(async (q) => {
-    await seedHouses(q, passwordHash)
-    await seedStory(q, passwordHash)
+  await app.get(DataSource).transaction(async (tx) => {
+    await seedHouses(tx, app.get(StepsService), passwordHash)
+    await seedStory(sqlIn(tx), passwordHash)
   })
 }
 
-async function seedHouses(q: Query, passwordHash: string): Promise<void> {
+async function seedHouses(tx: EntityManager, steps: StepsService, passwordHash: string): Promise<void> {
+    const q = sqlIn(tx)
     if ((await q('SELECT 1 FROM users WHERE email = $1', [DEMO_PEOPLE[0]!.email])).length) return
     const ids: Record<string, string> = {}
     for (const p of DEMO_PEOPLE) {
@@ -42,8 +46,8 @@ async function seedHouses(q: Query, passwordHash: string): Promise<void> {
         row,
       )
       for (const [key, role] of team) await q('INSERT INTO house_members (house_id, user_id, role) VALUES ($1, $2, $3)', [h!.id, ids[key], role])
-      await addTasks(q, h!.id, row[5])
-      await startFrom(q, h!.id, row[5], ...at)
+      await steps.add(tx, h!.id, row[5])
+      await steps.startFrom(tx, h!.id, row[5], ...at)
     }
     console.log('demo data loaded')
 }

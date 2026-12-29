@@ -76,19 +76,14 @@ const call = (b: typeof owner, route: string, body?: unknown) => {
 }
 
 test('this file knows every route', () => {
-  const dir = path.resolve(import.meta.dirname, '../../src/routes')
-  const prefix: Record<string, string> = { pushRoutes: '', peopleRoutes: '' }
-  const express = readdirSync(dir).flatMap((f) => [...readFileSync(path.join(dir, f), 'utf8').matchAll(/^(\w+)\.(get|post|put|patch|delete)\('([^']+)'/gm)].map(([, router, method, url]) => `${method!.toUpperCase()} ${prefix[router!] ?? '/houses/:houseId'}${url === '/' ? '' : url}`))
   // NestJS controllers say their address in @Controller() and @Get() and so on.
-  const src = path.resolve(dir, '..')
-  const nest = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.controller.ts')).flatMap((f) => {
+  const src = path.resolve(import.meta.dirname, '../../src')
+  const found = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.controller.ts')).flatMap((f) => {
     const text = readFileSync(path.join(src, f), 'utf8')
     const base = /@Controller\('([^']*)'\)/.exec(text)![1]!
     return [...text.matchAll(/@(Get|Post|Put|Patch|Delete)\((?:'([^']*)')?\)/g)].map(([, method, url]) => `${method!.toUpperCase()} /${[base, url].filter(Boolean).join('/')}`)
   })
-  assert.ok(nest.length > 0)
-  const found = [...express, ...nest]
-  assert.deepEqual([...HOUSE_ROUTES.map(([r]) => r), ...OWN_ROUTES, ...PUBLIC_ROUTES].sort(), found.sort())
+  assert.deepEqual([...HOUSE_ROUTES.map(([r]) => r), ...OWN_ROUTES, ...PUBLIC_ROUTES, 'GET /health'].sort(), found.sort())
 })
 
 test('nothing private answers without signing in, or to an outsider', async () => {
