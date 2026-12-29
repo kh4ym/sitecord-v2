@@ -110,15 +110,21 @@ export function Forgot() {
 export function Reset() {
   const signIn = useSignIn()
   const navigate = useNavigate()
-  // Read once, then taken out of the address so it isn't left in the history.
-  const [token] = useState(() => location.hash.slice(1))
+  // Taken out of the address so it isn't left in the history, but kept for this tab: reloading or changing language must not lose it.
+  const [token] = useState(() => location.hash.slice(1) || (sessionStorage.getItem('reset') ?? ''))
   useEffect(() => {
+    sessionStorage.setItem('reset', token)
     if (location.hash) history.replaceState(history.state, '', location.pathname)
   }, [])
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const password = String(new FormData(e.currentTarget).get('password'))
-    signIn.mutate({ kind: 'reset', input: { token, password } }, { onSuccess: () => navigate('/', { replace: true }) })
+    signIn.mutate({ kind: 'reset', input: { token, password } }, {
+      onSuccess: () => {
+        sessionStorage.removeItem('reset')
+        navigate('/', { replace: true })
+      },
+    })
   }
   const used = !token || signIn.error?.status === 404
   return (
