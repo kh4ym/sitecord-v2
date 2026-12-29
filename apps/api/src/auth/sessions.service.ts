@@ -54,6 +54,11 @@ export class SessionsService {
     res.clearCookie(COOKIE, cookieOptions)
   }
 
+  /** Signs out every device. Returns which sessions ended. */
+  endAll(tx: EntityManager, userId: string): Promise<string[]> {
+    return this.endOthers(tx, userId, '')
+  }
+
   /** Signs out every other device. Returns which sessions ended. */
   async endOthers(tx: EntityManager, userId: string, keep: string): Promise<string[]> {
     const others = await tx.findBy(Session, { userId, tokenHash: Not(keep) })

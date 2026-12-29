@@ -1,5 +1,5 @@
 import { can } from '@sitecord/shared'
-import type { ArchivedHouse, CreateHouseInput, HomeFeed, House, HouseSummary, Inspector, InspectorProfile, InviteInfo, Join, LoginInput, Money, NotificationList, RegisterInput, RequestDetail, RequestSummary, UpdateHouseInput, User, Work } from '@sitecord/shared'
+import type { ArchivedHouse, CodeSent, CreateHouseInput, HomeFeed, House, HouseSummary, Inspector, InspectorProfile, InviteInfo, Join, LoginInput, Money, NotificationList, RegisterInput, RequestDetail, RequestSummary, SignInOptions, UpdateHouseInput, User, Work } from '@sitecord/shared'
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from './api.ts'
 
@@ -19,22 +19,27 @@ export const queryClient = new QueryClient({
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<User | null>('/auth/me'), staleTime: Infinity })
 export const useDemoPeople = () => useQuery({ queryKey: ['demo'], queryFn: () => api<{ key: string; name: string; blurb: string }[]>('/auth/demo'), staleTime: Infinity })
+export const useSignInOptions = () => useQuery({ queryKey: ['sign-in-options'], queryFn: () => api<SignInOptions>('/auth/options'), staleTime: Infinity })
 export const useHouses = () => useQuery({ queryKey: ['houses'], queryFn: () => api<HouseSummary[]>('/houses') })
 export const useHouse = (id: string) => useQuery({ queryKey: ['house', id], queryFn: () => api<House>(`/houses/${id}`) })
 export const useNotifications = () => useQuery({ queryKey: ['notifications'], queryFn: () => api<NotificationList>('/notifications') })
 
-type SignIn = { kind: 'login'; input: LoginInput } | { kind: 'register'; input: RegisterInput } | { kind: 'demo'; key: string }
+type SignIn = { kind: 'login'; input: LoginInput } | { kind: 'register'; input: RegisterInput } | { kind: 'demo'; key: string } | { kind: 'code'; input: { token: string; code: string } } | { kind: 'reset'; input: { token: string; password: string } }
 
 export function useSignIn() {
   const client = useQueryClient()
-  return useMutation<User, ApiError, SignIn>({
+  return useMutation<User | CodeSent, ApiError, SignIn>({
     mutationFn: (s) => (s.kind === 'demo' ? api(`/auth/demo/${s.key}`, { method: 'POST' }) : api(`/auth/${s.kind}`, { body: s.input })),
     onSuccess: (user) => {
+      if ('token' in user) return // Not signed in yet: a code is on its way.
       left = false
       client.setQueryData(['me'], user)
     },
   })
 }
+
+/** Asks for a password link by email. */
+export const useForgot = () => useMutation<unknown, ApiError, string>({ mutationFn: (email) => api('/auth/forgot', { body: { email } }) })
 
 let left = false
 /** True after choosing to sign out, as opposed to a session that ran out. */
@@ -47,7 +52,7 @@ export function useSignOut() {
     onSuccess: () => {
       left = true
       client.setQueryData(['me'], null)
-      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'demo' })
+      client.removeQueries({ predicate: (q) => !['me', 'demo', 'sign-in-options'].includes(q.queryKey[0] as string) })
     },
   })
 }

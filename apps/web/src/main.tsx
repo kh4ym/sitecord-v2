@@ -20,6 +20,7 @@ import { HouseHome } from './pages/HouseHome.tsx'
 import { Invite } from './pages/Invite.tsx'
 import { InspectorListing } from './pages/InspectorListing.tsx'
 import { Money } from './pages/Money.tsx'
+import { Forgot, Reset } from './pages/Passwords.tsx'
 import { People } from './pages/People.tsx'
 import { Requests } from './pages/Requests.tsx'
 import { Houses } from './pages/Houses.tsx'
@@ -70,11 +71,15 @@ function App() {
     if (location.pathname === '/') return <Landing />
     if (location.pathname.startsWith('/i/')) return <Invite token={location.pathname.slice(3)} signedIn={false} />
     if (location.pathname === '/signin' || location.pathname === '/join') return <SignIn registering={location.pathname === '/join'} />
+    if (location.pathname === '/forgot') return <Forgot />
+    if (location.pathname === '/reset') return <Reset />
     if (choseToLeave()) return <Navigate to="/" replace />
     return <Navigate to="/signin" replace state={{ from: location.pathname + location.search }} />
   }
   return (
     <Routes>
+      <Route path="/forgot" element={<Forgot />} />
+      <Route path="/reset" element={<Reset />} />
       {['/signin', '/join'].map((path) => (
         <Route key={path} path={path} element={<Navigate to={location.state?.from ?? '/'} replace />} />
       ))}

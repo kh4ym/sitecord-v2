@@ -1,7 +1,7 @@
 import type { Lang } from '@sitecord/shared'
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm'
 import { Session } from '../auth/session.entity.ts'
-import { CreatedAt } from '../db/columns.ts'
+import { CreatedAt, Moment } from '../db/columns.ts'
 import { HouseMember } from '../houses/house-member.entity.ts'
 import { Notification } from '../notifications/notification.entity.ts'
 
@@ -17,8 +17,16 @@ export class User {
   name!: string
 
   /** Left out of every query unless asked for by name, so it can't be sent to anyone by accident. */
-  @Column('text', { name: 'password_hash', select: false })
-  passwordHash!: string
+  @Column('text', { name: 'password_hash', select: false, nullable: true })
+  passwordHash!: string | null
+
+  /** Google's own number for this person, once they have signed in with it. */
+  @Column('text', { name: 'google_id', select: false, nullable: true, unique: true })
+  googleId!: string | null
+
+  /** When they proved the email is theirs, with a code, a link or Google. */
+  @Moment('verified_at')
+  verifiedAt!: Date | null
 
   @Column('text', { default: 'en' })
   language!: Lang

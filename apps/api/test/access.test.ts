@@ -66,7 +66,7 @@ const OWN_ROUTES = [
   'GET /houses', 'POST /houses', 'GET /houses/archived', 'POST /houses/:houseId/restore', 'GET /stream', 'GET /notifications', 'POST /notifications/read', 'GET /push', 'PUT /push', 'DELETE /push',
   'POST /invites/:token/join', 'GET /joins', 'POST /joins/:joinId/answer', 'GET /inspectors', 'GET /me/inspector', 'PUT /me/inspector', 'PATCH /auth/me', 'POST /auth/password', 'POST /auth/logout',
 ]
-const PUBLIC_ROUTES = ['POST /auth/register', 'POST /auth/login', 'GET /auth/demo', 'POST /auth/demo/:key', 'GET /auth/me', 'GET /invites/:token']
+const PUBLIC_ROUTES = ['POST /auth/register', 'POST /auth/login', 'GET /auth/demo', 'POST /auth/demo/:key', 'GET /auth/me', 'GET /auth/options', 'POST /auth/code', 'POST /auth/code/again', 'POST /auth/forgot', 'POST /auth/reset', 'GET /auth/google', 'GET /auth/google/callback', 'GET /invites/:token']
 const BODIES: Record<string, unknown> = {
   'POST /houses': { id: id(), city: 'Lahore', widthFt: 35, depthFt: 65, floors: 2 }, 'POST /joins/:joinId/answer': { accept: true }, 'PATCH /auth/me': { language: 'en' }, 'POST /auth/password': { current: 'x', next: 'long enough words' },
   'PUT /me/inspector': { city: 'Lahore', years: 1, feePaisa: 100_00, licence: 'PEC 1', listed: false }, 'PUT /push': { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'a'.repeat(20), auth: 'a'.repeat(20) } },

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { latinDigits } from './i18n.ts'
 import { INVITED_ROLES } from './roles.ts'
 import { MAX_FLOORS, PLOT_LIMITS, englishCity, plotProblem } from './house.ts'
 
@@ -16,6 +17,10 @@ export type RegisterInput = z.input<typeof registerSchema>
 
 export const loginSchema = z.object({ email, password: z.string().min(1, 'Enter your password').max(200) })
 export type LoginInput = z.input<typeof loginSchema>
+
+export const codeSchema = z.object({ token: z.string().min(1).max(100), code: z.string().trim().transform(latinDigits).pipe(z.string().length(6, 'Type the 6 numbers from the email')) })
+export const forgotSchema = z.object({ email })
+export const resetSchema = z.object({ token: z.string().min(1).max(100), password: z.string().min(8, 'Use at least 8 characters').max(200) })
 
 export const passwordSchema = z.object({ current: z.string().min(1, 'Enter your password').max(200), next: z.string().min(8, 'Use at least 8 characters').max(200) })
 

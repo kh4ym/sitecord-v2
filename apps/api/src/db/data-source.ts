@@ -1,5 +1,7 @@
 import type { EntityManager, EntityTarget, ObjectLiteral, QueryDeepPartialEntity } from 'typeorm'
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm'
+import { EmailCode } from '../auth/email-code.entity.ts'
+import { PasswordReset } from '../auth/password-reset.entity.ts'
 import { Session } from '../auth/session.entity.ts'
 import { HouseEvent } from '../history/house-event.entity.ts'
 import { HouseMember } from '../houses/house-member.entity.ts'
@@ -29,7 +31,7 @@ class SharedPool {
 export const typeOrmOptions: TypeOrmModuleOptions = {
   type: 'postgres',
   driver: { Pool: SharedPool },
-  entities: [User, Session, House, HouseMember, Task, SiteUpdate, Photo, Cost, HouseRequest, RequestMessage, Invite, JoinRequest, Inspector, HouseEvent, Notification, PushDevice, Setting],
+  entities: [User, Session, EmailCode, PasswordReset, House, HouseMember, Task, SiteUpdate, Photo, Cost, HouseRequest, RequestMessage, Invite, JoinRequest, Inspector, HouseEvent, Notification, PushDevice, Setting],
   // Tables are only ever changed by the files in db/migrations. Never turn this on: it could drop live data.
   synchronize: false,
   installExtensions: false,

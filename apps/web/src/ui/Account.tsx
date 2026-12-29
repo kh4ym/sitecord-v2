@@ -8,7 +8,7 @@ import { problemsIn } from '../lib/check.ts'
 import { initials } from '../lib/format.ts'
 import { getLang, setLang, t } from '../lib/lang.ts'
 import { appleNotInstalled, turnOff, turnOn, useAlerts, useInstallOffer } from '../lib/push.ts'
-import { useMe, useSignOut } from '../lib/queries.ts'
+import { useForgot, useMe, useSignInOptions, useSignOut } from '../lib/queries.ts'
 import { toggleTheme, useTheme } from '../lib/theme.ts'
 import { useOutbox } from '../lib/outbox.ts'
 import { Avatar, Button, Field } from './basics.tsx'
@@ -64,6 +64,8 @@ function Account({ close }: { close: () => void }) {
 
 function Password({ email }: { email: string }) {
   const [open, setOpen] = useState(false)
+  const { data: options } = useSignInOptions()
+  const forgot = useForgot()
   const [problems, setProblems] = useState<Record<string, string>>({})
   const change = useMutation<unknown, ApiError, unknown>({ mutationFn: (body) => api('/auth/password', { body }), onSuccess: () => setOpen(false) })
   const errors = { ...change.error?.fields, ...problems }
@@ -91,6 +93,15 @@ function Password({ email }: { email: string }) {
       <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
       <Field label={t('Current password')} name="current" type="password" autoComplete="current-password" autoFocus error={errors.current} />
       <Field label={t('New password')} name="next" type="password" autoComplete="new-password" hint={t('At least 8 characters')} error={errors.next} />
+      {options?.email &&
+        (forgot.isSuccess ? (
+          <p role="status" className="font-bold text-accent-text">{t('A link is on its way to your email.')}</p>
+        ) : (
+          <Button variant="quiet" busy={forgot.isPending} onClick={() => forgot.mutate(email)}>
+            {t("I don't know my password. Email me a link")}
+          </Button>
+        ))}
+      {forgot.error && <Problem>{forgot.error.message}</Problem>}
       <p className="text-ink-2">{t('Your other devices will be signed out.')}</p>
       {change.error && !Object.keys(errors).length && <Problem>{change.error.message}</Problem>}
       <Button type="submit" busy={change.isPending}>

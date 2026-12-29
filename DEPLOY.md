@@ -72,6 +72,34 @@ bash scripts/deploy.sh
 
 It saves a backup before each update.
 
+## Signing in with Google, and codes by email
+
+Both are off until you fill in their settings on the server. **Never put these values in the repository, or send them to anyone.**
+
+1. **Email.** In a Google account made for SiteCord, turn on 2-Step Verification, then create an *app password* at
+   https://myaccount.google.com/apppasswords. Any other email service with SMTP works too.
+2. **Google.** At https://console.cloud.google.com, make a project and set up the consent screen as *External*. Under *Clients*, create an
+   OAuth client of type *Web application*, with this redirect address: `https://YOUR-DOMAIN/api/auth/google/callback`
+3. On the server, in the `sitecord` folder, open the settings with `nano .env` and add:
+
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_USER=the address
+   SMTP_PASSWORD=the app password, without spaces
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+
+4. Start it with the new settings, and send yourself a test:
+
+   ```bash
+   docker compose up -d
+   docker compose exec app node apps/api/dist/src/check-mail.js you@example.com
+   ```
+
+If the test fails, empty `SMTP_HOST` and run `docker compose up -d` again. **Once email is on, every password sign-in needs a code**, so an
+account made with an email that doesn't exist can no longer get in, except from a device that is still signed in.
+
 ## Looking after it
 
 - **Backups:** the server makes one every day and keeps them itself. Copy the newest to your Mac every week or so:

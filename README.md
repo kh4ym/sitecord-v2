@@ -113,7 +113,8 @@ The files hold everyone's data, so keep them private.
 
 ### Someone forgot their password
 
-There is no email sending, so there is no reset link. After checking who is asking, give them a temporary password:
+With email set up (see [DEPLOY.md](DEPLOY.md)), they use "Forgot your password?" themselves. Without it, after checking who is asking, give them a
+temporary password:
 
 ```bash
 docker compose exec app node apps/api/dist/src/reset-password.js person@example.com

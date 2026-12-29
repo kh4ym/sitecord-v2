@@ -10,6 +10,17 @@ export interface User {
   language: Lang
 }
 
+/** Signing in waits for the code that was emailed. The token stays with the browser that asked. */
+export interface CodeSent {
+  token: string
+  email: string
+}
+export interface SignInOptions {
+  google: boolean
+  /** Whether codes and password links can be emailed. */
+  email: boolean
+}
+
 export interface HouseSummary {
   id: string
   name: string
