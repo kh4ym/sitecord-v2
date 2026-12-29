@@ -7,12 +7,15 @@ import { SignedInGuard } from './auth/signed-in.guard.ts'
 import { ApiErrorFilter } from './common/api-error.filter.ts'
 import { DtoPipe } from './common/validation.ts'
 import { typeOrmOptions } from './db/data-source.ts'
+import { HouseGuard } from './houses/house.guard.ts'
+import { HousesModule } from './houses/houses.module.ts'
 import { NotificationsModule } from './notifications/notifications.module.ts'
 
 @Module({
-  imports: [TypeOrmModule.forRoot(typeOrmOptions), AuthModule, NotificationsModule],
+  imports: [TypeOrmModule.forRoot(typeOrmOptions), AuthModule, HousesModule, NotificationsModule],
   providers: [
     { provide: APP_GUARD, useClass: SignedInGuard },
+    { provide: APP_GUARD, useClass: HouseGuard },
     { provide: APP_PIPE, useClass: DtoPipe },
     { provide: APP_FILTER, useClass: ApiErrorFilter },
   ],

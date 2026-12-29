@@ -40,7 +40,7 @@ export const membersOf = (q: Query, houseId: string) =>
     [houseId],
   )
 
-interface Happened {
+export interface Happened {
   houseId: string
   actorId: string
   /** What goes in the permanent history. */
