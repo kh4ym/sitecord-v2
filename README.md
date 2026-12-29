@@ -3,7 +3,7 @@
 Follow a house as it is built: progress, money, requests and people in one place.
 A ground-up rebuild of [the first SiteCord](https://github.com/kh4ym/sitecord), focused on being easy to use.
 
-**PostgreSQL, Express, React and Node**, in TypeScript, with a 3D model of each house (three.js).
+**PostgreSQL, NestJS with TypeORM, React and Node**, in TypeScript, with a 3D model of each house (three.js).
 
 ## Run it
 
@@ -19,15 +19,38 @@ Open http://localhost:5180 and pick someone under "Look around with sample data"
 | Command | What it does |
 |---|---|
 | `npm test` | API tests on throwaway databases |
+| `bash scripts/test-postgres.sh postgres://…` | The same tests on a real PostgreSQL server |
 | `npm run typecheck` | Type checks every package |
-| `npm run build` | Builds the web app |
+| `npm run build` | Builds the API and the web app |
 
 ## Where things are
 
-- `apps/api`: Express API, SQL migrations, live updates
+- `apps/api`: the API, made with NestJS and TypeORM (see below)
 - `apps/web`: React app
 - `apps/web/src/stage`: the 3D world behind every page. Pages call `showScene('money')` and the camera flies there
 - `packages/shared`: rules and types both sides use, such as who may do what
+
+## The API
+
+Each folder in `apps/api/src` is one NestJS module: `auth`, `houses`, `work`, `money`, `requests`, `people`,
+`photos`, `notifications`, `history` and `live`. Inside each one:
+
+| File | Job |
+| --- | --- |
+| `*.controller.ts` | The addresses, and who may use them |
+| `*.service.ts` | The rules, and saving through TypeORM |
+| `*.dto.ts` | What a request may contain |
+| `*.entity.ts` | One table, and its links to others |
+
+Every request passes these in order:
+
+1. `SignedInGuard`: who is asking? Nobody means 401, unless the route is marked `@Public()`.
+2. `HouseGuard`: does their role in this house allow it? `@Allow('decide')` names what is needed. A route that forgets it stays closed.
+3. `DtoPipe`: does what they sent make sense? The web app checks the same rules with Zod, and `test/dto.test.ts` fails if the two disagree.
+4. The controller, then the service. A change, its history and its alerts are saved together or not at all.
+5. `ApiErrorFilter`: every error answers in the same shape.
+
+Tables are only ever changed by the files in `apps/api/src/db/migrations`. TypeORM's `synchronize` stays off.
 
 ## Look and motion
 
