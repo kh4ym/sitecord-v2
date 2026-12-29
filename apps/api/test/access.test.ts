@@ -27,7 +27,8 @@ const people = { rep, contractor, supervisor, inspector, owner }
 type Person = keyof typeof people
 
 const ALL: Person[] = ['owner', 'rep', 'contractor', 'supervisor', 'inspector']
-const TEAM: Person[] = ['owner', 'rep', 'contractor', 'supervisor']
+/** The owner has a contractor here, so they follow the work without reporting it. */
+const TEAM: Person[] = ['rep', 'contractor', 'supervisor']
 const id = randomUUID
 /** Route, who may use it, and a body the server would accept. */
 const HOUSE_ROUTES: [string, Person[], (() => unknown)?][] = [
@@ -45,7 +46,7 @@ const HOUSE_ROUTES: [string, Person[], (() => unknown)?][] = [
   ['DELETE /houses/:houseId/updates/:updateId', TEAM],
   ['PATCH /houses/:houseId/tasks/:taskId', TEAM, () => ({ done: true })],
   ['POST /houses/:houseId/tasks/:taskId/check', ['inspector'], () => ({ passed: true })],
-  ['POST /houses/:houseId/tasks', ['owner'], () => ({ id: id(), stage: 'roof', title: 'Solar' })],
+  ['POST /houses/:houseId/tasks', TEAM, () => ({ id: id(), stage: 'roof', title: 'Solar' })],
   ['DELETE /houses/:houseId/tasks/:taskId', ['owner']],
   ['POST /houses/:houseId/costs', ['owner', 'rep', 'contractor'], () => ({ id: id(), what: 'Sand', category: 'MATERIALS', amountPaisa: 100_00, spentOn: '2026-12-01' })],
   ['PATCH /houses/:houseId/costs/:costId', ['owner', 'rep', 'contractor'], () => ({ what: 'Sand', category: 'MATERIALS', amountPaisa: 100_00, spentOn: '2026-12-01' })],

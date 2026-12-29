@@ -1,3 +1,4 @@
+import { follows } from './lib/house.ts'
 import { can, type House } from '@sitecord/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { Box, ChevronsUpDown, House as HomeIcon, Inbox, Users, Wallet, type LucideIcon } from 'lucide-react'
@@ -20,7 +21,7 @@ interface Place {
 function placesFor(house: House): Place[] {
   return [
     { to: '', label: t('Home'), icon: HomeIcon },
-    { to: 'build', label: t('Build'), icon: Box },
+    { to: 'build', label: follows(house) ? t('Progress') : t('Build'), icon: Box },
     ...(can(house.role, 'viewMoney') ? [{ to: 'money', label: t('Money'), icon: Wallet }] : []),
     { to: 'requests', label: t('Requests'), icon: Inbox },
     { to: 'people', label: t('People'), icon: Users },

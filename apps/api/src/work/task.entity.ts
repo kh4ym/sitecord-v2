@@ -53,6 +53,9 @@ export class Task {
   @JoinColumn({ name: 'checked_by' })
   checkedBy!: Relation<User> | null
 
+  @Moment('checked_at')
+  checkedAt!: Date | null
+
   @Moment('removed_at')
   removedAt!: Date | null
 }

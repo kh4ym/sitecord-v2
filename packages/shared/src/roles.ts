@@ -41,4 +41,8 @@ const MATRIX = {
 
 export type Permission = keyof typeof MATRIX
 export const can = (role: Role, permission: Permission): boolean => (MATRIX[permission] as readonly Role[]).includes(role)
+
+/** The same, for one house. An owner only follows the work, unless they run it themselves or set the house up for a client. */
+export const mayIn = (h: { role: Role; selfRun: boolean; forClient: boolean }, permission: Permission): boolean =>
+  can(h.role, permission) && (permission !== 'doWork' || h.role !== 'OWNER' || h.selfRun || h.forClient)
 export const rolesWith = (permission: Permission): readonly Role[] => MATRIX[permission]

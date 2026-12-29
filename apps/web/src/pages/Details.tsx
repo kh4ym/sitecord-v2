@@ -1,19 +1,23 @@
 import { t, tw } from '../lib/lang.ts'
-import { CITIES, can, plotProblem, type House, type UpdateHouseInput } from '@sitecord/shared'
+import { CITIES, can, plotProblem, stageKeys, stagesFor, type House, type UpdateHouseInput } from '@sitecord/shared'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { useArchiveHouse, useUpdateHouse } from '../lib/queries.ts'
+import { Trash2 } from 'lucide-react'
+import { follows, hasContractor } from '../lib/house.ts'
+import { useArchiveHouse, useUpdateHouse, useWork } from '../lib/queries.ts'
 import { showScene } from '../stage/store.ts'
 import { Column, useCurrentHouse } from '../Shell.tsx'
 import { Button, Field } from '../ui/basics.tsx'
-import { Problem } from '../ui/controls.tsx'
+import { Choice, Problem } from '../ui/controls.tsx'
 import { PlotPicker } from '../ui/PlotPicker.tsx'
 import { showHouse } from './Houses.tsx'
+import { ConfirmRemove } from './site.tsx'
 import { BudgetForm, SiteForm, StartForm } from './Setup.tsx'
 
 export function Details() {
   const h = useCurrentHouse()
   useEffect(() => showScene('house', showHouse(h)), [h])
+  const hired = hasContractor(h)
   if (!can(h.role, 'manageHouse')) return <Navigate to={`/h/${h.id}`} replace />
   return (
     <Column>
@@ -21,14 +25,28 @@ export function Details() {
       <div className="mt-7 flex flex-col gap-4">
         <Section house={h} title={t('Name and place')}>{(p) => <PlaceForm {...p} />}</Section>
         <Section house={h} title={t('Plot and floors')}>{(p) => <ShapeForm {...p} />}</Section>
-        <Section house={h} title={t('Progress so far')}>
+        {!hired && !h.forClient && h.percent < 100 && (
+          <Section house={h} title={t('Who runs the work')}>
+            {({ save, busy }) => (
+              <>
+                <p className="mb-4 text-ink-2">{h.selfRun ? t('You are running it yourself, so you post the updates and tick the steps.') : t('Your contractor will report it once they join.')}</p>
+                <Button variant="plain" className="w-full" busy={busy} onClick={() => save({ selfRun: !h.selfRun })}>
+                  {h.selfRun ? t('Leave it to a contractor') : t("I'm running the work myself")}
+                </Button>
+              </>
+            )}
+          </Section>
+        )}
+        {/* Once the contractor reports the progress, the starting point stays where it is. */}
+        {!(hired && h.startSet) && <Section house={h} title={t('Progress so far')}>
           {(p) => (
             <>
               <p className="mb-4 text-ink-2">{t('Everything before this counts as done. Steps people ticked themselves stay as they are.')}</p>
               <StartForm {...p} />
             </>
           )}
-        </Section>
+        </Section>}
+        {follows(h) && <RemoveSteps house={h} />}
         <Section house={h} title={t('Budget')}>{(p) => <BudgetForm {...p} />}</Section>
         <Section house={h} title={t('Site location')}>{(p) => <SiteForm {...p} />}</Section>
         <Archive house={h} />
@@ -59,6 +77,36 @@ function Section({ house, title, children }: { house: House; title: string; chil
           <Problem>{Object.values(update.error.fields)[0] ?? update.error.message}</Problem>
         </div>
       )}
+    </section>
+  )
+}
+
+/** A step this house doesn't need. Contractors can't remove any, so none can be skipped quietly. */
+function RemoveSteps({ house: h }: { house: House }) {
+  const { data } = useWork(h.id)
+  const [stage, setStage] = useState(stageKeys(h.floors)[h.stageIndex]!)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const names = stagesFor(h.floors)
+  return (
+    <section className="glass rise p-6" style={{ '--i': 1 } as CSSProperties}>
+      <h2 className="text-lg font-extrabold">{t("Steps this house doesn't need")}</h2>
+      <p className="mt-1 mb-4 text-ink-2">{t('Only you can remove a step. Your contractor can add steps, but not remove them.')}</p>
+      <Choice label={t('Stage')} value={stage} onChange={setStage} options={stageKeys(h.floors).map((value, i) => ({ value, label: tw(names[i]!) }))} />
+      <ul className="mt-3">
+        {data?.tasks.filter((x) => x.stage === stage).map((x) => (
+          <li key={x.id}>
+            <div className="flex min-h-12 items-center gap-2 ps-3">
+              <span className="min-w-0 flex-1 break-words" dir="auto">{tw(x.title)}</span>
+              {removing !== x.id && (
+                <button type="button" aria-label={t('Remove {name}', { name: tw(x.title) })} onClick={() => setRemoving(x.id)} className="grid size-11 shrink-0 place-items-center rounded-full text-danger hover:bg-danger-soft">
+                  <Trash2 size={18} aria-hidden />
+                </button>
+              )}
+            </div>
+            {removing === x.id && <ConfirmRemove path={`/houses/${h.id}/tasks/${x.id}`} close={() => setRemoving(null)} />}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

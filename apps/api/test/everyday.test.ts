@@ -53,11 +53,11 @@ test('only the inspector can pass a step, and a passed step stays done', async (
   assert.equal((await contractor.send('PATCH', `${at}/tasks/${t.id}`, { done: false })).status, 409)
 })
 
-test('only the owner edits the list of steps', async () => {
+test('whoever does the work adds steps, and only the owner removes them', async () => {
   const added = { id: randomUUID(), stage: 'roof', title: 'Solar panels' }
-  assert.equal((await contractor.send('POST', `${at}/tasks`, added)).status, 403)
-  assert.equal((await owner.send('POST', `${at}/tasks`, { ...added, stage: 'moon' })).status, 404)
-  assert.equal((await owner.send('POST', `${at}/tasks`, added)).status, 201)
+  for (const b of [owner, inspector]) assert.equal((await b.send('POST', `${at}/tasks`, added)).status, 403)
+  assert.equal((await contractor.send('POST', `${at}/tasks`, { ...added, stage: 'moon' })).status, 404)
+  assert.equal((await contractor.send('POST', `${at}/tasks`, added)).status, 201)
   assert.equal((await contractor.send('DELETE', `${at}/tasks/${added.id}`)).status, 403)
   assert.equal((await owner.send('DELETE', `${at}/tasks/${added.id}`)).status, 204)
 })
@@ -92,7 +92,7 @@ test('photos must be real, your own, and used once', async () => {
   assert.equal((await contractor.photo(house.id, new TextEncoder().encode('<script>'))).status, 400)
   const { id } = (await contractor.photo(house.id)).body
   assert.equal(await owner.status(`${at}/photos/${id}`), 403, 'not shared until it is posted')
-  assert.equal((await owner.send('POST', `${at}/updates`, { id: randomUUID(), photoIds: [id] })).status, 400)
+  assert.equal((await rep.send('POST', `${at}/updates`, { id: randomUUID(), photoIds: [id] })).status, 400)
   assert.equal((await contractor.send('POST', `${at}/updates`, { id: randomUUID(), photoIds: [id] })).status, 201)
   assert.equal((await contractor.send('POST', `${at}/updates`, { id: randomUUID(), photoIds: [id] })).status, 400)
   assert.equal(await browser().status(`${at}/photos/${id}`), 401)

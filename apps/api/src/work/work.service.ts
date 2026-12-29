@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectEntityManager } from '@nestjs/typeorm'
-import { can, stageKeys, type HouseSummary, type Msg, type Task as TaskSeen, type Text, type Update, type User, type Work } from '@sitecord/shared'
+import { mayIn, stageKeys, type HouseSummary, type Msg, type Task as TaskSeen, type Text, type Update, type User, type Work } from '@sitecord/shared'
 import { EntityManager, In, IsNull, Not } from 'typeorm'
 import { invalid } from '../common/validation.ts'
 import { addOnce } from '../db/data-source.ts'
@@ -51,6 +51,7 @@ export class WorkService {
         passed: t.passed,
         checkNote: t.checkNote,
         checkedBy: t.checkedBy?.name ?? null,
+        checkedAt: t.checkedAt as unknown as string | null,
       }))
     const updates = await this.db
       .createQueryBuilder(SiteUpdate, 'u')
@@ -61,7 +62,7 @@ export class WorkService {
       .addSelect('u.editedAt IS NOT NULL', 'edited')
       .addSelect(`u.authorId = :userId AND :works AND ${CHANGEABLE}`, 'changeable')
       .addSelect(photosOf('u', 'update_id'), 'photos')
-      .where('u.houseId = :houseId', { houseId: h.id, userId, works: can(h.role, 'doWork') })
+      .where('u.houseId = :houseId', { houseId: h.id, userId, works: mayIn(h, 'doWork') })
       .orderBy('u.createdAt', 'DESC')
       .limit(60)
       .getRawMany<Update>()
@@ -73,7 +74,7 @@ export class WorkService {
     if (!ids.length) return []
     // The house is locked, so nobody else can tick the same steps in between.
     const done = await tx.findBy(Task, { houseId: h.id, id: In(ids), removedAt: IsNull(), doneAt: IsNull() })
-    if (done.length) await tx.update(Task, { id: In(done.map((t) => t.id)) }, { doneAt: () => 'now()', doneById: userId, passed: null, checkNote: null, checkedById: null })
+    if (done.length) await tx.update(Task, { id: In(done.map((t) => t.id)) }, { doneAt: () => 'now()', doneById: userId, passed: null, checkNote: null, checkedById: null, checkedAt: null })
     await this.steps.syncProgress(tx, h.id, h.floors)
     return done
   }
@@ -164,7 +165,7 @@ export class WorkService {
       const h = await this.access.enter(tx, user.id, houseId, 'check', { lock: true })
       const task = await tx.findOneBy(Task, { id, houseId: h.id, removedAt: IsNull(), doneAt: Not(IsNull()) })
       if (!task) throw conflict('This step is not ready to be checked')
-      await tx.update(Task, id, { passed: c.passed, checkNote: c.note || null, checkedById: user.id, ...(!c.passed && { doneAt: null }) })
+      await tx.update(Task, id, { passed: c.passed, checkNote: c.note || null, checkedById: user.id, checkedAt: () => 'now()', ...(!c.passed && { doneAt: null }) })
       await this.steps.syncProgress(tx, h.id, h.floors)
       await this.history.record(tx, {
         houseId: h.id,
@@ -177,11 +178,12 @@ export class WorkService {
 
   async addTask(user: User, houseId: string, t: CreateTaskDto): Promise<void> {
     await this.db.transaction(async (tx) => {
-      const h = await this.access.enter(tx, user.id, houseId, 'manageHouse', { lock: true })
+      const h = await this.access.enter(tx, user.id, houseId, 'doWork', { lock: true })
       if (!stageKeys(h.floors).includes(t.stage)) throw notFound('Stage not found')
       if (!(await addOnce(tx, Task, { id: t.id, houseId: h.id, stage: t.stage, title: t.title, sort: 100 }))) return
       await this.steps.syncProgress(tx, h.id, h.floors)
-      await this.history.record(tx, { houseId: h.id, actorId: user.id, text: { t: '{name} added a step: {$steps}', p: { name: user.name, steps: t.title } } })
+      const text: Msg = { t: '{name} added a step: {$steps}', p: { name: user.name, steps: t.title } }
+      await this.history.record(tx, { houseId: h.id, actorId: user.id, text, tell: { who: 'viewBudget', title: text, link: '/build' } })
     })
   }
 

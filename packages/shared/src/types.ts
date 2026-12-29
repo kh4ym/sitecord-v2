@@ -31,6 +31,8 @@ export interface HouseSummary {
   forClient: boolean
   /** The owner chose to build without an inspector. */
   skipInspector: boolean
+  /** The owner has no contractor and reports the work themselves. */
+  selfRun: boolean
   role: Role
 }
 
@@ -86,6 +88,8 @@ export interface Task {
   passed: boolean | null
   checkNote: string | null
   checkedBy: string | null
+  /** Null for inspections from before this was recorded. */
+  checkedAt: string | null
 }
 export interface Update {
   id: string

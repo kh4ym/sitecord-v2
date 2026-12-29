@@ -1,34 +1,34 @@
 import { list, t, tw } from '../lib/lang.ts'
-import { can, latinDigits, stageKeys, stagesFor, updateEditSchema, updateSchema, type House, type Task, type Update } from '@sitecord/shared'
+import { can, latinDigits, mayIn, stageKeys, stagesFor, updateEditSchema, updateSchema, type House, type Task, type Update } from '@sitecord/shared'
 import { Camera, Check, ChevronDown, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { problemsIn, placeholders } from '../lib/check.ts'
 import { post } from '../lib/outbox.ts'
 import { Pending } from '../ui/Pending.tsx'
-import { momentOf, timeAgo } from '../lib/format.ts'
-import { useHouseJoins, useSend, useUpdateHouse, useWork } from '../lib/queries.ts'
+import { useSend, useWork } from '../lib/queries.ts'
 import { Column, useCurrentHouse } from '../Shell.tsx'
 import { showScene } from '../stage/store.ts'
-import { Avatar, Button, Field, LoadError, Skeleton, cn, pill } from '../ui/basics.tsx'
+import { Button, Field, LoadError, Skeleton, cn } from '../ui/basics.tsx'
 import { Problem } from '../ui/controls.tsx'
 import { Card, SendProblem, TextArea, Title, useNewId, usePanel } from '../ui/page.tsx'
 import { Panel } from '../ui/Panel.tsx'
-import { NO_PHOTOS, PhotoPicker, PhotoRow } from '../ui/Photos.tsx'
+import { NO_PHOTOS, PhotoPicker } from '../ui/Photos.tsx'
 import { showHouse } from './Houses.tsx'
-
-/** Finished by someone, and waiting for an inspector to look. */
-const awaitsCheck = (x: Task) => x.needsCheck && x.done && x.passed === null && x.doneBy !== null
-
-const hasInspector = (h: House) => h.members.some((m) => m.role === 'INSPECTOR')
+import { Progress } from './Progress.tsx'
+import { ConfirmRemove, NoInspector, UpdateList, awaitsCheck, hasInspector } from './site.tsx'
+import { follows } from '../lib/house.ts'
 
 export function Build() {
   const h = useCurrentHouse()
+  return follows(h) ? <Progress house={h} /> : <Work house={h} />
+}
+
+function Work({ house: h }: { house: House }) {
   const { data, error, refetch } = useWork(h.id)
   const [adding, setAdding] = usePanel('new')
   const [editing, setEditing] = useState<Update | null>(null)
   useEffect(() => showScene('open', { ...showHouse(h), lifted: true }), [h])
-  const works = can(h.role, 'doWork')
+  const works = mayIn(h, 'doWork')
   return (
     <Column tight>
       <Title>{t('Build')}</Title>
@@ -50,29 +50,7 @@ export function Build() {
           <Steps house={h} tasks={data.tasks} />
           <Card title={t('Updates')}>
             {data.updates.length === 0 && <p className="text-ink-2">{works ? t('Nothing yet. Add the first photo from the site.') : t('Nothing yet. Updates from the site appear here.')}</p>}
-            <ol className="divide-y divide-line">
-              {data.updates.map((u) => (
-                <li key={u.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex items-center gap-3">
-                    <Avatar name={u.author} />
-                    <p className="min-w-0 leading-snug">
-                      <span className="block truncate font-bold">{u.author}</span>
-                      <span className="block text-sm text-ink-2">
-                        {list([timeAgo(u.createdAt), !!u.workers && t('{n} workers', { n: u.workers }), u.writtenAt && t('written {when}, sent later', { when: momentOf(u.writtenAt) }), u.edited && t('edited')])}
-                      </span>
-                    </p>
-                  </div>
-                  {u.body && <p className="mt-2 break-words whitespace-pre-line" dir="auto">{u.body}</p>}
-                  {u.finished.length > 0 && <p className="mt-2 text-sm font-bold text-accent-text">{t('Finished: {$steps}', { steps: u.finished })}</p>}
-                  <PhotoRow houseId={h.id} ids={u.photos} alt={u.body || t('Site update')} />
-                  {u.changeable && (
-                    <button type="button" onClick={() => setEditing(u)} className="-ms-3 mt-1 min-h-11 rounded-full px-3 text-sm font-bold text-ink-2 hover:bg-sunken">
-                      {t('Change or remove')}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <UpdateList house={h} updates={data.updates} onEdit={setEditing} />
           </Card>
         </>
       )}
@@ -83,28 +61,6 @@ export function Build() {
         {editing && <EditUpdate house={h} update={editing} close={() => setEditing(null)} />}
       </Panel>
     </Column>
-  )
-}
-
-/** Tells the owner when finished work has nobody to check it, until they find someone or choose not to. */
-function NoInspector({ house: h }: { house: House }) {
-  const owner = can(h.role, 'manageHouse')
-  const { data: joins } = useHouseJoins(h.id, owner)
-  const update = useUpdateHouse(h.id)
-  if (!owner || h.forClient || h.skipInspector || hasInspector(h) || !joins || joins.some((j) => j.role === 'INSPECTOR')) return null
-  return (
-    <Card title={t('Nobody is here to check the work')}>
-      <p className="text-ink-2">{t('Some finished steps get covered up, such as footings and pipes. An independent inspector should see them first.')}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link to={`/h/${h.id}/people?inspectors=1`} className={pill('primary', 'min-h-11 flex-1 px-4!')}>
-          {t('Find an inspector')}
-        </Link>
-        <Button variant="plain" className="min-h-11 flex-1 px-4!" busy={update.isPending} onClick={() => update.mutate({ skipInspector: true })}>
-          {t('Build without one')}
-        </Button>
-      </div>
-      <SendProblem error={update.error} />
-    </Card>
   )
 }
 
@@ -207,6 +163,7 @@ function Steps({ house, tasks }: { house: House; tasks: Task[] }) {
   const names = stagesFor(house.floors)
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const works = mayIn(house, 'doWork')
   // Until someone chooses, show the stage being built, or whichever is waiting for this inspector.
   const waiting = can(house.role, 'check') ? tasks.find(awaitsCheck)?.stage : undefined
   const shown = open ?? waiting ?? stageKeys(house.floors)[house.stageIndex]
@@ -215,9 +172,9 @@ function Steps({ house, tasks }: { house: House; tasks: Task[] }) {
       title={t('Steps')}
       list
       aside={
-        can(house.role, 'manageHouse') && (
+        works && (
           <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)} className="-my-2 min-h-11 rounded-full px-4 text-sm font-bold text-ink-2 hover:bg-sunken">
-            {editing ? t('Done') : t('Edit steps')}
+            {editing ? t('Done') : can(house.role, 'manageHouse') ? t('Edit steps') : t('Add a step')}
           </button>
         )
       }
@@ -258,7 +215,7 @@ function Step({ house, task, editing }: { house: House; task: Task; editing: boo
   const send = useSend()
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const works = can(house.role, 'doWork')
+  const works = mayIn(house, 'doWork')
   const path = `/houses/${house.id}/tasks/${task.id}`
   // The tick moves at once and is corrected if the server disagrees.
   const done = send.isPending && send.variables.method === 'PATCH' ? !task.done : task.done
@@ -299,25 +256,13 @@ function Step({ house, task, editing }: { house: House; task: Task; editing: boo
             {t('Check')}
           </Button>
         )}
-        {editing && !removing && (
+        {editing && !removing && can(house.role, 'manageHouse') && (
           <button type="button" aria-label={t('Remove {name}', { name: tw(task.title) })} onClick={() => setRemoving(true)} className="grid size-11 shrink-0 place-items-center rounded-full text-danger hover:bg-danger-soft">
             <Trash2 size={18} aria-hidden />
           </button>
         )}
       </div>
-      {editing && removing && (
-        <div className="rise px-3 pb-3">
-          <p className="mb-2 text-ink-2">{t('Remove this step from the list?')}</p>
-          <div className="flex gap-2">
-            <Button variant="plain" className="min-h-11 flex-1 px-3!" onClick={() => setRemoving(false)}>
-              {t('Keep it')}
-            </Button>
-            <Button variant="dark" className="min-h-11 flex-1 px-3!" busy={send.isPending} onClick={() => send.mutate({ path, method: 'DELETE' })}>
-              {t('Remove')}
-            </Button>
-          </div>
-        </div>
-      )}
+      {editing && removing && <ConfirmRemove path={path} close={() => setRemoving(false)} />}
       {checking && <CheckForm path={path} close={() => setChecking(false)} />}
       {send.error && (
         <div className="py-2 pe-3">

@@ -94,4 +94,8 @@ export class UpdateHouseDto {
   @Optional()
   @YesNo()
   skipInspector?: boolean
+
+  @Optional()
+  @YesNo()
+  selfRun?: boolean
 }

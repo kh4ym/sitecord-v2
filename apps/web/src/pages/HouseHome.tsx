@@ -1,5 +1,5 @@
 import { list, scriptOf, t, tm, tw } from '../lib/lang.ts'
-import { can, stagesFor, type House } from '@sitecord/shared'
+import { can, mayIn, stagesFor, type HomeFeed, type House } from '@sitecord/shared'
 import { Camera, ChevronRight, MessageCircle, ReceiptText, Send, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -9,7 +9,7 @@ import { Column, useCurrentHouse } from '../Shell.tsx'
 import { showScene } from '../stage/store.ts'
 import { Button, LoadError, Progress, Skeleton, pill } from '../ui/basics.tsx'
 import { Card, Title } from '../ui/page.tsx'
-import { plotText } from '../lib/house.ts'
+import { follows, hasContractor, plotText } from '../lib/house.ts'
 import { Pending } from '../ui/Pending.tsx'
 import { showHouse } from './Houses.tsx'
 import { ownCosts } from './Money.tsx'
@@ -17,12 +17,12 @@ import { Setup } from './Setup.tsx'
 
 /** The four everyday actions, less any this person's role doesn't have. */
 const actionsFor = (h: House) => {
-  const alone = can(h.role, 'managePeople') && !h.forClient && h.percent < 100 && !h.members.some((m) => m.role === 'CONTRACTOR')
+  const alone = can(h.role, 'managePeople') && !h.forClient && !h.selfRun && h.percent < 100 && !hasContractor(h)
   return [
-    // Costs and updates are mostly the contractor's job, so an owner without one starts there.
+    // Costs and updates are the contractor's job, so an owner without one starts there.
     ...(alone ? [{ to: 'people?invite=CONTRACTOR', label: t('Invite your contractor'), icon: UserPlus }] : []),
-    ...(can(h.role, 'doWork') ? [{ to: 'build?new=1', label: t('Add an update'), icon: Camera }] : []),
-    ...(can(h.role, 'addCost') ? [{ to: 'money?new=1', label: ownCosts(h) ? t('Add a cost you paid') : t('Add a cost'), icon: ReceiptText }] : []),
+    ...(mayIn(h, 'doWork') ? [{ to: 'build?new=1', label: t('Add an update'), icon: Camera }] : []),
+    ...(can(h.role, 'addCost') && !follows(h) ? [{ to: 'money?new=1', label: ownCosts(h) ? t('Add a cost you paid') : t('Add a cost'), icon: ReceiptText }] : []),
     { to: 'requests?new=1', label: t('Ask something'), icon: MessageCircle },
     ...(can(h.role, 'managePeople') && !alone ? [{ to: 'people?invite=1', label: t('Invite someone'), icon: UserPlus }] : []),
   ]
@@ -72,6 +72,7 @@ export function HouseHome() {
           </Link>
         </Card>
       )}
+      {owner && data && <NeedsYou waiting={data.waiting} title={t('Needs your answer')} />}
       <Pending houseId={h.id} />
 
       <nav aria-label={t('Actions')} className="rise mt-4 grid grid-cols-2 gap-3">
@@ -91,23 +92,7 @@ export function HouseHome() {
         <Skeleton className="mt-4 h-40" />
       ) : (
         <>
-          {data.waiting.length > 0 && (
-            <Card title={t('Needs you')} aside={<span className="me-1 grid h-7 min-w-7 place-items-center rounded-full bg-accent px-2 text-sm font-extrabold text-white">{data.waiting.length}</span>} list>
-              <ul>
-                {data.waiting.map((w) => (
-                  <li key={w.key}>
-                    <Link to={w.link} className="flex min-h-14 items-center gap-3 rounded-3xl px-3 py-2 transition hover:bg-sunken">
-                      <span className="min-w-0 flex-1 leading-snug">
-                        <span className="block font-bold" dir="auto">{tm(w.title)}</span>
-                        <span className="block text-sm text-ink-2">{tm(w.detail)}</span>
-                      </span>
-                      <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3 rtl:-scale-x-100" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+          {!owner && data.waiting.length > 0 && <NeedsYou waiting={data.waiting} />}
           {owner && <Setup house={h} />}
           {data.recent.length > 0 && (
             <Card title={t('What happened')}>
@@ -134,5 +119,31 @@ export function HouseHome() {
         </Link>
       )}
     </Column>
+  )
+}
+
+function NeedsYou({ waiting, title = t('Needs you') }: { waiting: HomeFeed['waiting']; title?: string }) {
+  if (!waiting.length)
+    return (
+      <Card title={title}>
+        <p className="text-ink-2">{t('Nothing needs you right now.')}</p>
+      </Card>
+    )
+  return (
+    <Card title={title} aside={waiting.length > 0 && <span className="me-1 grid h-7 min-w-7 place-items-center rounded-full bg-accent px-2 text-sm font-extrabold text-white">{waiting.length}</span>} list>
+      <ul>
+        {waiting.map((w) => (
+          <li key={w.key}>
+            <Link to={w.link} className="flex min-h-14 items-center gap-3 rounded-3xl px-3 py-2 transition hover:bg-sunken">
+              <span className="min-w-0 flex-1 leading-snug">
+                <span className="block font-bold" dir="auto">{tm(w.title)}</span>
+                <span className="block text-sm text-ink-2">{tm(w.detail)}</span>
+              </span>
+              <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3 rtl:-scale-x-100" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }

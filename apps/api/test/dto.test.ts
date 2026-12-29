@@ -21,7 +21,7 @@ const PAIRS: [string, z.ZodType, new () => object, Record<string, unknown>][] = 
   ['login', shared.loginSchema, LoginDto, { email: 'a@b.test', password: 'x' }],
   ['password', shared.passwordSchema, ChangePasswordDto, { current: 'x', next: 'long enough' }],
   ['new house', shared.createHouseSchema, CreateHouseDto, { id, name: 'Home', area: 'DHA', city: 'لاہور', widthFt: 35, depthFt: 65, floors: 2, forClient: true }],
-  ['house', shared.updateHouseSchema, UpdateHouseDto, { name: 'Home', area: 'DHA', city: 'lahore', widthFt: 35, depthFt: 65, floors: 2, budgetPaisa: 1e9, site: { lat: 31, lng: 74 }, startStage: 1, setupHidden: true, skipInspector: false }],
+  ['house', shared.updateHouseSchema, UpdateHouseDto, { name: 'Home', area: 'DHA', city: 'lahore', widthFt: 35, depthFt: 65, floors: 2, budgetPaisa: 1e9, site: { lat: 31, lng: 74 }, startStage: 1, setupHidden: true, skipInspector: false, selfRun: true }],
   ['update', shared.updateSchema, CreateUpdateDto, { id, body: 'Hello', workers: 4, photoIds: [id], taskIds: [id], writtenAt: '2026-12-01T10:00:00.000Z' }],
   ['update with a photo', shared.updateSchema, CreateUpdateDto, { id, photoIds: [id] }],
   ['update with nothing', shared.updateSchema, CreateUpdateDto, { id }],

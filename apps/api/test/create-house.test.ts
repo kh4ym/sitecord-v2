@@ -50,6 +50,7 @@ test('setup can be filled in one step at a time', async () => {
   assert.equal((await patch({ startStage: 1 })).body.stageIndex, 1, 'a wrong starting point can be corrected')
   const tasks = async () => (await b.send('GET', `/houses/${id}/work`)).body.tasks as Task[]
   const walls = (await tasks()).find((t) => t.stage === 'floor-0' && t.title === 'Brick walls')!
+  await patch({ selfRun: true })
   await b.send('PATCH', `/houses/${id}/tasks/${walls.id}`, { done: true })
   await patch({ startStage: 2 })
   await patch({ startStage: 0 })

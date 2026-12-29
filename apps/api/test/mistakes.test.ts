@@ -140,6 +140,7 @@ test('the owner is told when nobody can check the work, until they say they donâ
   const { tasks } = (await owner.send('GET', `/houses/${id}/work`)).body as Work
   const nudge = async () => ((await owner.send('GET', `/houses/${id}/home`)).body as HomeFeed).waiting.find((w) => w.key === 'inspector')
   assert.equal(await nudge(), undefined, 'nothing to check yet')
+  await owner.send('PATCH', `/houses/${id}`, { selfRun: true })
   await owner.send('PATCH', `/houses/${id}/tasks/${tasks.find((t) => t.title === 'Footings')!.id}`, { done: true })
   assert.equal(((await nudge())!.detail as Msg).p!.n, 1)
   assert.equal((await owner.send('PATCH', `/houses/${id}`, { skipInspector: true })).body.skipInspector, true)

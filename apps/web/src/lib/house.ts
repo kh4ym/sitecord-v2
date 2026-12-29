@@ -1,4 +1,4 @@
-import { PLOT_PRESETS, presetFor } from '@sitecord/shared'
+import { PLOT_PRESETS, mayIn, presetFor, type House, type HouseSummary } from '@sitecord/shared'
 import { t, tw } from './lang.ts'
 
 /** "10 Marla", or the measurements when it isn't a standard plot. */
@@ -12,3 +12,7 @@ export function nameFor(widthFt: number, depthFt: number, city: string): string 
   const name = city.trim() ? t('{plot} house, {city}', { plot, city: city.trim() }) : t('{plot} house', { plot })
   return name.replace(/[\u2068\u2069]/g, '') // saved as plain text
 }
+
+/** An owner who sees how the work is going, and leaves reporting it to others. */
+export const follows = (h: HouseSummary) => h.role === 'OWNER' && !mayIn(h, 'doWork')
+export const hasContractor = (h: House) => h.members.some((m) => m.role === 'CONTRACTOR')

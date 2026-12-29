@@ -130,6 +130,8 @@ export class PeopleService {
       if (accept) {
         await this.checkCanJoin(tx, house.id, j.userId, j.role)
         await tx.upsert(HouseMember, { houseId: house.id, userId: j.userId, role: j.role, joinedAt: () => 'now()', removedAt: null }, ['houseId', 'userId'])
+        // From here on the contractor reports the work, and the owner follows it.
+        if (j.role === 'CONTRACTOR') await tx.update(House, house.id, { selfRun: false })
         if (j.role === 'OWNER') await this.handOver(tx, house.id, owner, { id: j.userId, name: j.user.name }, stayAs)
       }
       const other = isOwner && !isPerson ? j.userId : owner.id
@@ -150,7 +152,7 @@ export class PeopleService {
     await tx.update(HouseMember, { houseId, userId: from.id }, { role: stayAs })
     // A contractor's own costs were never approved by anyone else, so the new owner decides them.
     if (stayAs !== 'LOCAL_REP') await tx.update(Cost, { houseId, addedById: from.id, decidedById: from.id, status: 'APPROVED' }, { status: 'PENDING', decidedById: null, decidedAt: null })
-    await tx.update(House, houseId, { forClient: false })
+    await tx.update(House, houseId, { forClient: false, selfRun: false })
     await tx.delete(Invite, { houseId, role: 'OWNER' })
     await tx.update(JoinRequest, { houseId, role: 'OWNER', status: 'PENDING' }, { status: 'DECLINED' })
     await this.history.record(tx, { houseId, actorId: from.id, text: { t: '{name} handed the house to {person}', p: { name: from.name, person: to.name } } })

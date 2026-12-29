@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { can, type HouseSummary, type Member, type Permission } from '@sitecord/shared'
+import { can, mayIn, type HouseSummary, type Member, type Permission } from '@sitecord/shared'
 import { IsNull, Repository, type EntityManager } from 'typeorm'
 import { forbidden, notFound } from '../lib/errors.ts'
 import { HouseMember, currentMembers } from './house-member.entity.ts'
@@ -22,6 +22,7 @@ export function summaryFor({ house: h, role }: HouseMember): HouseSummary {
     setupHidden: h.setupHidden,
     forClient: h.forClient,
     skipInspector: h.skipInspector,
+    selfRun: h.selfRun,
     budgetPaisa: can(role, 'viewBudget') ? h.budgetPaisa : null,
     site: h.siteLat === null || h.siteLng === null ? null : { lat: h.siteLat, lng: h.siteLng },
     role,
@@ -52,8 +53,13 @@ export class HouseAccess {
 
   private allow(member: HouseMember | null, permission: Permission): HouseSummary {
     if (!member) throw notFound('House not found')
-    if (!can(member.role, permission)) throw forbidden()
-    return summaryFor(member)
+    const house = summaryFor(member)
+    if (!mayIn(house, permission)) throw forbidden(can(house.role, permission) ? 'Only the people doing the work can report it' : undefined)
+    return house
+  }
+
+  async hasContractor(houseId: string, tx: EntityManager = this.members.manager): Promise<boolean> {
+    return tx.existsBy(HouseMember, { houseId, role: 'CONTRACTOR', removedAt: IsNull() })
   }
 
   async membersOf(houseId: string, tx: EntityManager = this.members.manager): Promise<Member[]> {

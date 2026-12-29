@@ -59,6 +59,10 @@ export class House {
   @Column('boolean', { name: 'skip_inspector', default: false })
   skipInspector!: boolean
 
+  /** The owner has no contractor and reports the work themselves. */
+  @Column('boolean', { name: 'self_run', default: false })
+  selfRun!: boolean
+
   @Moment('archived_at')
   archivedAt!: Date | null
 

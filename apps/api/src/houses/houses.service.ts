@@ -64,6 +64,8 @@ export class HousesService {
       if (!canChangeFloors(h.stageIndex, h.floors, floors)) throw wrong('floors', 'The build has gone too far to change the number of floors')
       if (stage > floors + 3) throw wrong('startStage', 'That stage does not exist for this house')
 
+      if ((change.selfRun || (startStage !== undefined && h.startSet)) && (await this.access.hasContractor(h.id, tx))) throw conflict('Your contractor reports the progress of this house')
+
       await tx.update(House, h.id, { ...plain, ...(site !== undefined && { siteLat: site?.lat ?? null, siteLng: site?.lng ?? null }), ...(startStage !== undefined && { startSet: true }) })
       if (floors !== h.floors) {
         if (!(await this.steps.changeFloors(tx, h.id, h.floors, floors))) throw wrong('floors', 'Work has already started on a floor you are removing')
@@ -77,7 +79,7 @@ export class HousesService {
         money: budget,
         text: budget
           ? { t: '{name} set the budget to {#money}', p: { name: user.name, money: change.budgetPaisa! } }
-          : { t: change.skipInspector ? '{name} chose to build without an inspector' : '{name} updated the house details', p: { name: user.name } },
+          : { t: change.skipInspector ? '{name} chose to build without an inspector' : change.selfRun ? '{name} chose to run the work without a contractor' : '{name} updated the house details', p: { name: user.name } },
       })
     })
     return this.withMembers(await this.access.check(user.id, houseId, 'viewHouse'))

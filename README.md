@@ -131,6 +131,10 @@ Four everyday actions, the same on a phone and a computer:
 Every account is the same. A role belongs to a house: whoever adds it owns it, and everyone else joins by link. A contractor can
 set a house up for a client and hand it over; the new owner then decides the costs the contractor added.
 
+**An owner follows the work; they don't report it.** With a contractor on the house, the owner's Build page becomes Progress, which is
+view only, and the server refuses ticks, updates and new steps from them. An owner without a contractor can choose to run the work
+themselves, until a contractor joins. Contractors can add steps, but only the owner can remove one.
+
 Mistakes can be put right: a cost until it is approved, an update for a day. History keeps a note that it changed.
 
 Home shows what needs you. Supervisors and inspectors never see money, contractors see only their own costs,

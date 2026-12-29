@@ -50,6 +50,7 @@ export const updateHouseSchema = z
     startStage: z.int().min(0).max(MAX_FLOORS + 3),
     setupHidden: z.boolean(),
     skipInspector: z.boolean(),
+    selfRun: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change')

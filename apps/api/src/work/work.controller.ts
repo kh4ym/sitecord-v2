@@ -51,7 +51,7 @@ export class WorkController {
     await this.work.check(user, house.id, id, input)
   }
 
-  @Allow('manageHouse')
+  @Allow('doWork')
   @Post('tasks')
   async addTask(@CurrentUser() user: User, @CurrentHouse() house: HouseSummary, @Body() input: CreateTaskDto) {
     await this.work.addTask(user, house.id, input)
