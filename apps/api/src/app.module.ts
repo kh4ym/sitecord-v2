@@ -10,9 +10,11 @@ import { typeOrmOptions } from './db/data-source.ts'
 import { HouseGuard } from './houses/house.guard.ts'
 import { HousesModule } from './houses/houses.module.ts'
 import { NotificationsModule } from './notifications/notifications.module.ts'
+import { PhotosModule } from './photos/photos.module.ts'
+import { WorkModule } from './work/work.module.ts'
 
 @Module({
-  imports: [TypeOrmModule.forRoot(typeOrmOptions), AuthModule, HousesModule, NotificationsModule],
+  imports: [TypeOrmModule.forRoot(typeOrmOptions), AuthModule, HousesModule, WorkModule, PhotosModule, NotificationsModule],
   providers: [
     { provide: APP_GUARD, useClass: SignedInGuard },
     { provide: APP_GUARD, useClass: HouseGuard },

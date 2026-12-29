@@ -13,7 +13,6 @@ import { moneyRoutes } from './routes/money.ts'
 import { pushRoutes } from './routes/push.ts'
 import { housePeopleRoutes, peopleRoutes } from './routes/people.ts'
 import { requestRoutes } from './routes/requests.ts'
-import { workRoutes } from './routes/work.ts'
 
 const CSP = [
   "default-src 'self'",
@@ -54,7 +53,7 @@ export async function createApp(): Promise<NestExpressApplication> {
     )
   })
   api.use(express.json({ limit: '200kb' }), checkOrigin, loadUser)
-  api.use('/houses/:houseId', workRoutes, moneyRoutes, requestRoutes, housePeopleRoutes)
+  api.use('/houses/:houseId', moneyRoutes, requestRoutes, housePeopleRoutes)
   api.use(pushRoutes, peopleRoutes)
   app.use('/api', api)
 
